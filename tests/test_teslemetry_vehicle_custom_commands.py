@@ -221,6 +221,22 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
             json={"on": True},
         )
 
+    async def test_manual_preconditioning_start(self) -> None:
+        vehicle, request = _make_vehicle()
+        await vehicle.manual_preconditioning_start()
+        request.assert_awaited_once_with(
+            Method.POST,
+            f"api/1/vehicles/{VIN}/custom_command/start_manual_preconditioning",
+        )
+
+    async def test_manual_preconditioning_stop(self) -> None:
+        vehicle, request = _make_vehicle()
+        await vehicle.manual_preconditioning_stop()
+        request.assert_awaited_once_with(
+            Method.POST,
+            f"api/1/vehicles/{VIN}/custom_command/stop_manual_preconditioning",
+        )
+
     async def test_set_temperature_unit(self) -> None:
         vehicle, request = _make_vehicle()
         await vehicle.set_temperature_unit(TemperatureUnit.CELSIUS)
