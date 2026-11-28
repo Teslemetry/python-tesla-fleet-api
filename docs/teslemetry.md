@@ -540,6 +540,29 @@ async def main():
 asyncio.run(main())
 ```
 
+### Manual Battery Preconditioning
+
+The `manual_preconditioning_start` and `manual_preconditioning_stop` methods start and stop warming the battery for fast charging. They need firmware 2026.44 or later and are not yet confirmed on a live vehicle. A vehicle that refuses answers `result` false with its reason, such as `START_MANUAL_PRECON_low_battery` or `STOP_MANUAL_PRECON_not_preconditioning`.
+
+```python
+async def main():
+    async with aiohttp.ClientSession() as session:
+        teslemetry = Teslemetry(
+            session=session,
+            access_token="<access_token>",
+        )
+
+        vehicle = teslemetry.vehicles.create("<vin>")
+
+        response = await vehicle.manual_preconditioning_start()
+        print(response)
+
+        response = await vehicle.manual_preconditioning_stop()
+        print(response)
+
+asyncio.run(main())
+```
+
 ## Energy Site Authorized Clients
 
 Teslemetry energy sites support the same raw `list_authorized_clients` command

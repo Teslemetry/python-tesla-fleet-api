@@ -499,6 +499,25 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
             json={"on": on},
         )
 
+    async def manual_preconditioning_start(self) -> dict[str, Any]:
+        """Starts preconditioning the battery for fast charging.
+
+        The vehicle refuses with a ``START_MANUAL_PRECON_*`` reason when it
+        cannot start. Needs firmware 2026.44 or later. Not yet confirmed on a
+        live vehicle.
+        """
+        return await self._request(
+            Method.POST,
+            f"api/1/vehicles/{self.vin}/custom_command/start_manual_preconditioning",
+        )
+
+    async def manual_preconditioning_stop(self) -> dict[str, Any]:
+        """Stops manual battery preconditioning. Not yet confirmed on a live vehicle."""
+        return await self._request(
+            Method.POST,
+            f"api/1/vehicles/{self.vin}/custom_command/stop_manual_preconditioning",
+        )
+
     async def set_temperature_unit(self, unit: TemperatureUnit | int) -> dict[str, Any]:
         """Sets the vehicle's displayed temperature unit."""
         return await self._request(
