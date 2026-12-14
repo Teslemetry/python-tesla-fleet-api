@@ -76,6 +76,9 @@ def leader_and_follower() -> tuple[dict[str, Any], dict[str, Any]]:
     components = copy.deepcopy(COMPONENTS)
     for kind in ("bms", "hvp"):
         components["components"][kind] = components["components"][kind][:2]
+    # A follower row is never serialized; a serialized row is an expansion.
+    for kind in ("bms", "hvp"):
+        components["components"][kind][1]["serialNumber"] = ""
     components["components"]["hvp"][1]["partNumber"] = "1707000-30-L"
     for kind in ("pch", "pws"):
         components["components"][kind].append(
