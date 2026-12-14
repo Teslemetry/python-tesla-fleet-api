@@ -1,18 +1,11 @@
 """Unit tests for the typed `find_authorized_clients()` result shape.
 
 Exercises the local parsing (`parse_authorized_clients` and its per-field
-normalizers) directly, plus a parity check against `tesla_fleet_api`'s own
-`AuthorizedClientState`/`AuthorizationRole`/`AuthorizedVerificationType`
-enums and `AuthorizedClient`/`AuthorizedClients` dataclasses when that
-package is importable in the dev environment — this package never depends
-on it at runtime.
+normalizers) directly, and checks that the result types are the same objects
+the cloud `TeslemetryEnergySite.find_authorized_clients()` returns.
 """
 
 from __future__ import annotations
-
-import dataclasses
-
-import pytest
 
 from tesla_fleet_api.tesla.powerwall.authorized_clients import (
     AuthorizationRole,
@@ -81,47 +74,20 @@ def test_non_dict_entries_are_skipped() -> None:
     assert len(result.clients) == 1
 
 
-def _tesla_fleet_api_const() -> object:
-    return pytest.importorskip("tesla_fleet_api.const")
+def test_types_are_shared_with_the_cloud_result() -> None:
+    """A local and a cloud result use the same types, not look-alike copies."""
+    from tesla_fleet_api import const
+    from tesla_fleet_api.teslemetry import energysite
+
+    assert AuthorizedClientState is const.AuthorizedClientState
+    assert AuthorizationRole is const.AuthorizationRole
+    assert AuthorizedVerificationType is const.AuthorizedVerificationType
+    assert AuthorizedClient is energysite.AuthorizedClient
+    assert AuthorizedClients is energysite.AuthorizedClients
 
 
-def _tesla_fleet_api_energysite() -> object:
-    return pytest.importorskip("tesla_fleet_api.teslemetry.energysite")
+def test_powerwall_package_exports_the_shared_types() -> None:
+    from tesla_fleet_api.tesla import powerwall
 
-
-def test_authorized_client_state_matches_tesla_fleet_api() -> None:
-    const = _tesla_fleet_api_const()
-    their_state = const.AuthorizedClientState  # type: ignore[attr-defined]
-    assert {m.name: m.value for m in AuthorizedClientState} == {
-        m.name: m.value for m in their_state
-    }
-
-
-def test_authorization_role_matches_tesla_fleet_api() -> None:
-    const = _tesla_fleet_api_const()
-    their_role = const.AuthorizationRole  # type: ignore[attr-defined]
-    assert {m.name: m.value for m in AuthorizationRole} == {m.name: m.value for m in their_role}
-
-
-def test_authorized_verification_type_matches_tesla_fleet_api() -> None:
-    const = _tesla_fleet_api_const()
-    their_verification = const.AuthorizedVerificationType  # type: ignore[attr-defined]
-    assert {m.name: m.value for m in AuthorizedVerificationType} == {
-        m.name: m.value for m in their_verification
-    }
-
-
-def test_authorized_client_fields_match_tesla_fleet_api() -> None:
-    energysite = _tesla_fleet_api_energysite()
-    their_client = energysite.AuthorizedClient  # type: ignore[attr-defined]
-    ours = {f.name for f in dataclasses.fields(AuthorizedClient)}
-    theirs = {f.name for f in dataclasses.fields(their_client)}
-    assert ours == theirs
-
-
-def test_authorized_clients_fields_match_tesla_fleet_api() -> None:
-    energysite = _tesla_fleet_api_energysite()
-    their_clients = energysite.AuthorizedClients  # type: ignore[attr-defined]
-    ours = {f.name for f in dataclasses.fields(AuthorizedClients)}
-    theirs = {f.name for f in dataclasses.fields(their_clients)}
-    assert ours == theirs
+    assert powerwall.AuthorizedClients is AuthorizedClients
+    assert powerwall.AuthorizedClientState is AuthorizedClientState

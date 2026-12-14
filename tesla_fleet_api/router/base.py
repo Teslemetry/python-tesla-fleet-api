@@ -121,8 +121,9 @@ def is_failover_safe(exc: BaseException) -> bool:
     """Whether the router may retry a call that raised ``exc`` on the next backend.
 
     An exception (or its class) with a ``failover_safe`` bool attribute decides
-    for itself. This lets a backend library that tesla-fleet-api cannot import
-    (e.g. aiopowerwall) mark its own transport errors ``failover_safe = True``,
+    for itself. This lets a backend whose errors are not in
+    ``FAILOVER_SAFE_ERRORS`` (e.g. ``tesla_fleet_api.tesla.powerwall``, or a
+    third-party library) mark its own transport errors ``failover_safe = True``,
     or mark an error that would otherwise match ``False``. Every other
     exception is safe only when it is an instance of ``FAILOVER_SAFE_ERRORS``.
     """

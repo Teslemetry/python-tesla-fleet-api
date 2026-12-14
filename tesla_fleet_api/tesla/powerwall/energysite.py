@@ -38,17 +38,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, cast
 
+from ...const import EnergyIslandMode
 from ..energysite import stored_config_json_settings, validate_config_json_settings
 from ..island import validate_island_mode
 from .authorized_clients import AuthorizedClients, parse_authorized_clients
 from .client import PowerwallClient, battery_level, raw_to_scaled_reserve
 from .exceptions import PowerwallProtocolError
 
-# Island-mode wire values (mirror ``tesla_fleet_api.const.EnergyIslandMode`` by
-# convention — we do not import it). Mode 6 opens the grid contactor
-# (off-grid); mode 1 closes it (on-grid / reconnect).
-ISLAND_MODE_ON_GRID: int = 1
-ISLAND_MODE_OFF_GRID: int = 6
+# Island-mode wire values as plain ints, kept for existing callers;
+# ``tesla_fleet_api.const.EnergyIslandMode`` is the source.
+# Mode 6 opens the grid contactor (off-grid); mode 1 closes it (on-grid).
+ISLAND_MODE_ON_GRID: int = int(EnergyIslandMode.ON_GRID)
+ISLAND_MODE_OFF_GRID: int = int(EnergyIslandMode.OFF_GRID)
 
 # Default duration for a manual "max backup" event when the caller does not
 # specify one — matches :meth:`PowerwallClient.schedule_max_backup`.

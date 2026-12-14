@@ -49,7 +49,7 @@ UNSIGNED_DEVICE_COMMANDS = frozenset(
 )
 
 # Upper bound on a ``dispatch_battery_power`` setpoint duration (one day),
-# matching aiopowerwall's local ``dispatch_battery_power``.
+# matching ``PowerwallEnergySite.dispatch_battery_power``.
 MAX_DISPATCH_DURATION_SECONDS = 86400
 
 
@@ -689,8 +689,8 @@ class EnergySite:
         Tesla's cloud refuses this command unsigned (HTTP 400), so it acts
         only on a site built with a signing key.
 
-        Same name, arguments, units, sign and limits as aiopowerwall's local
-        ``dispatch_battery_power``, so ``EnergySiteRouter`` can send it on
+        Same name, arguments, units, sign and limits as the local
+        ``PowerwallEnergySite.dispatch_battery_power``, so ``EnergySiteRouter`` can send it on
         either path. Raises ``ValueError`` before any request on a
         non-finite ``power_watts`` or an out-of-range ``duration_seconds``.
         """
@@ -733,7 +733,7 @@ class EnergySite:
         With a signing key this sends ``teg.set_island_mode_request`` signed
         through ``device_command``. Without one it raises
         ``SignedCommandRequired`` before any request. For a signed local LAN
-        path, compose an aiopowerwall local backend with ``EnergySiteRouter``.
+        path, compose a local ``PowerwallEnergySite`` with ``EnergySiteRouter``.
 
         A gateway refusal (a ``REJECTED_*`` result such as
         ``REJECTED_LOW_ENERGY``) raises ``DeviceUnexpectedResponse``. An
@@ -755,7 +755,7 @@ class EnergySite:
         return result
 
     async def go_off_grid(self) -> dict[str, Any]:
-        """Request off-grid mode, with ``force=True`` as aiopowerwall does.
+        """Request off-grid mode, with ``force=True`` as ``PowerwallEnergySite`` does.
 
         Signed only - see ``set_island_mode``.
         """

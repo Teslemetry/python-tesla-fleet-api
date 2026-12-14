@@ -7,7 +7,7 @@ listeners a native stream event does, translated into the identical
 stream-shaped payload. This module never imports ``teslemetry_stream`` - the
 sink contract below is a structural :class:`typing.Protocol`, matching the
 duck-typed ``EnergySite`` composition :class:`~tesla_fleet_api.router.EnergySiteRouter`
-already uses for aiopowerwall.
+already uses for ``PowerwallEnergySite``.
 
 Every field wired here is verified against teslemetry-stream 0.13.0's actual
 ``TeslemetryStreamVehicle`` listener implementations, not guessed: ``Gear``

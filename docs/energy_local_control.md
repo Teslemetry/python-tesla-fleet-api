@@ -19,8 +19,7 @@ LAN control path and a cloud fallback:
   `EnergySite`), so it drops straight into `EnergySiteRouter`.
 
 `PowerwallClient` and `PowerwallEnergySite` are also exported from
-`tesla_fleet_api.tesla`. The `aiopowerwall` package is not a dependency of this
-project.
+`tesla_fleet_api.tesla`.
 
 ## 1. Generate or load the RSA private key
 
@@ -382,7 +381,7 @@ else:
   Commands" section) on its own, without a local backend.
 - [Routing and Failover](../README.md#routing-and-failover) - the general
   `Router`/`EnergySiteRouter` dispatch and failover semantics.
-- The [`aiopowerwall` README](https://github.com/Teslemetry/aiopowerwall) (the
-  project `tesla_fleet_api.tesla.powerwall` came from) for local-only concerns: gateway pairing
-  (breaker toggle / auto-verify), backup-reserve and SoC scaling, and
-  multi-Powerwall leader/follower behavior.
+- The `tesla_fleet_api.tesla.powerwall` docstrings (`PowerwallClient`,
+  `raw_to_scaled_reserve`, `battery_units`) for local-only concerns:
+  backup-reserve and SoC scaling, and multi-Powerwall leader/follower
+  behavior.
