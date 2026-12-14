@@ -2,8 +2,8 @@
 
 Gateway firmware 27.2.0 and later refuses local (LAN) battery dispatch
 (``dispatch_battery_power``) with "operation 1770 not granted". On that
-firmware, dispatch through the cloud still works while Remote Services are
-enabled on the gateway.
+firmware, dispatch goes through the cloud, which needs Remote Services on the
+gateway.
 """
 
 from __future__ import annotations
@@ -26,7 +26,11 @@ _FIRMWARE_VERSION: Final = re.compile(r"\d+(\.\d+)*")
 
 
 class DispatchRoute(StrEnum):
-    """Where to send a battery dispatch."""
+    """Where to send a battery dispatch.
+
+    :func:`select_dispatch_route` never returns ``UNAVAILABLE``; it is kept for
+    compatibility.
+    """
 
     LOCAL = "local"
     CLOUD = "cloud"
@@ -69,19 +73,19 @@ def select_dispatch_route(
     locally_paired: bool,
     remote_service_enabled: bool | None,
 ) -> DispatchRouteDecision:
-    """Choose whether to dispatch the battery locally, through the cloud, or not at all.
+    """Choose whether to dispatch the battery locally or through the cloud.
 
     ``firmware`` is the gateway firmware version. A trailing git hash
     (``"27.2.0 ce38fd36"``) is ignored. ``locally_paired`` is True when the
     caller has a key paired with the gateway for local control.
     ``remote_service_enabled`` is the gateway's Remote Services state, or None
-    when the caller cannot read it.
+    when the caller cannot read it. It is informational: it changes the reason,
+    never the route.
 
     - Firmware below 27.2.0: LOCAL when locally paired, else CLOUD.
-    - Firmware 27.2.0 or later: CLOUD when Remote Services are enabled or
-      unknown, else UNAVAILABLE. Unknown Remote Services picks CLOUD because
-      the cloud reports the refusal itself, and a cloud-only caller has no
-      way to read the state.
+    - Firmware 27.2.0 or later: CLOUD. With Remote Services off, the cloud
+      service may turn them on, or refuse the dispatch with a Remote Services
+      error.
     - Unknown or unparseable firmware is treated as 27.2.0 or later, so it
       never picks LOCAL.
 
@@ -107,19 +111,15 @@ def select_dispatch_route(
     else:
         prefix = f"Gateway firmware {version} blocks local dispatch"
     if remote_service_enabled is False:
-        return DispatchRouteDecision(
-            DispatchRoute.UNAVAILABLE,
-            f"{prefix}; enable Remote Services on the Powerwall to dispatch through the cloud",
+        detail = (
+            "Remote Services are off, so the cloud must turn them on "
+            "or it will refuse dispatch with a Remote Services error"
         )
-    if remote_service_enabled is None:
-        return DispatchRouteDecision(
-            DispatchRoute.CLOUD,
-            f"{prefix}; cloud dispatch needs Remote Services enabled, which could not be checked",
-        )
-    return DispatchRouteDecision(
-        DispatchRoute.CLOUD,
-        f"{prefix}; Remote Services are enabled, so dispatch goes through the cloud",
-    )
+    elif remote_service_enabled is None:
+        detail = "cloud dispatch needs Remote Services, which could not be checked"
+    else:
+        detail = "Remote Services are enabled, so dispatch goes through the cloud"
+    return DispatchRouteDecision(DispatchRoute.CLOUD, f"{prefix}; {detail}")
 
 
 def remote_service(controller: ControllerPayload) -> RemoteService:
