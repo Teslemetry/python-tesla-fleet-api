@@ -297,9 +297,11 @@ def _follower_slots(
 ) -> list[int]:
     """Choose component slots for follower Powerwalls.
 
-    Slots matched to a configured expansion are never chosen. When enough
-    candidate BMS rows have no serial number, prefer those; otherwise take
-    the last candidate slots.
+    Follower Powerwalls are not readable over v1r: the leader's components
+    payload carries only its own PCH and the expansion packs, so a serialized
+    BMS row is an expansion, never a follower. Only an unserialized row not
+    matched to a configured expansion is taken; a follower without one gets a
+    slot past the end of every component list, so all its readings are None.
     """
     follower_count = max(0, powerwall_count - 1)
     if follower_count == 0:
@@ -307,15 +309,21 @@ def _follower_slots(
     if not bms_slots:
         return list(range(1, powerwall_count))
 
-    candidates = [s for s in bms_slots if s != 0 and s not in expansion_slots]
-    no_serial = [s for s in candidates if not component_serial(components, s)]
-    pool = no_serial if len(no_serial) >= follower_count else candidates
-    chosen = pool[-follower_count:]
-    fallback = 1
+    chosen = [
+        s
+        for s in bms_slots
+        if s != 0 and s not in expansion_slots and not component_serial(components, s)
+    ][-follower_count:]
+    # bms_slots is non-empty, so "components" is a mapping holding a bms list.
+    rows = cast(Mapping[str, Any], _path(components, "components"))
+    next_slot = max(
+        len(cast(list[Any], items))
+        for items in rows.values()
+        if isinstance(items, list)
+    )
     while len(chosen) < follower_count:
-        if fallback not in chosen and fallback not in expansion_slots:
-            chosen.append(fallback)
-        fallback += 1
+        chosen.append(next_slot)
+        next_slot += 1
     return sorted(chosen)
 
 

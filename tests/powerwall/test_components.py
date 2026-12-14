@@ -160,6 +160,36 @@ def test_follower_from_status_takes_unserialed_slot(sample: dict[str, Any]) -> N
     ]
 
 
+def test_followers_never_take_serialized_expansion_rows(
+    sample: dict[str, Any],
+) -> None:
+    # Three Powerwall 3s, each with one expansion. The leader's payload holds
+    # its own pack and all three serialized expansion rows; the followers'
+    # packs are not in it. Config is empty, as the integration passes it.
+    follower_dins = ["1707000-30-L--TG10000000004E", "1707000-30-L--TG10000000005F"]
+    sample["status"]["control"]["batteryBlocks"].extend(
+        {"din": din} for din in follower_dins
+    )
+    sample["components"]["components"]["hvp"][3]["serialNumber"] = "TG10000000006G"
+    sample["components"]["components"]["hvp"][3]["partNumber"] = "1807000-20-B"
+    pack = _bms(sample["components"], 3)
+    _set_signal(pack, "BMS_nominalFullPackEnergy", 14.4)
+    _set_signal(pack, "BMS_nominalEnergyRemaining", 10.0)
+    sample["status"]["control"]["systemStatus"]["nominalFullPackEnergyWh"] = 57600
+
+    units = battery_units({}, sample["status"], sample["components"])
+    assert [
+        (u.role, u.block_index, u.component_slot, u.din, u.serial_number) for u in units
+    ] == [
+        ("leader", 0, 0, LEADER_DIN, "TG10000000001B"),
+        ("expansion", 0, 1, None, "TG10000000002C"),
+        ("expansion", 0, 2, None, "TG10000000003D"),
+        ("expansion", 0, 3, None, "TG10000000006G"),
+        ("follower", 1, 4, follower_dins[0], None),
+        ("follower", 2, 5, follower_dins[1], None),
+    ]
+
+
 def test_unconfigured_bms_row_inferred_as_leader_expansion(
     sample: dict[str, Any],
 ) -> None:
