@@ -17,7 +17,6 @@ from tesla_fleet_api.tesla.powerwall import (
 
 LOCAL = DispatchRoute.LOCAL
 CLOUD = DispatchRoute.CLOUD
-UNAVAILABLE = DispatchRoute.UNAVAILABLE
 
 BELOW = ["27.1.9", "27.1", "26.26.4", "27.1.0 ce38fd36", "9.99.99"]
 AT_OR_ABOVE = ["27.2.0", "27.2", "27.2.0 ce38fd36", "27.2.1", "27.10.0", "28.0.0"]
@@ -46,17 +45,14 @@ def test_below_27_2_not_paired_goes_cloud(firmware: str, remote: bool | None) ->
 
 @pytest.mark.parametrize("firmware", AT_OR_ABOVE + UNKNOWN)
 @pytest.mark.parametrize("paired", [True, False])
-@pytest.mark.parametrize(
-    ("remote", "expected"),
-    [(True, CLOUD), (None, CLOUD), (False, UNAVAILABLE)],
-)
-def test_27_2_and_later_or_unknown_never_local(
-    firmware: Any, paired: bool, remote: bool | None, expected: DispatchRoute
+@pytest.mark.parametrize("remote", [True, False, None])
+def test_27_2_and_later_or_unknown_goes_cloud(
+    firmware: Any, paired: bool, remote: bool | None
 ) -> None:
     decision = select_dispatch_route(
         firmware, locally_paired=paired, remote_service_enabled=remote
     )
-    assert decision.route is expected
+    assert decision.route is CLOUD
 
 
 def test_reasons_name_the_firmware_and_cause() -> None:
@@ -73,7 +69,7 @@ def test_reasons_name_the_firmware_and_cause() -> None:
         ).reason
     )
     assert (
-        "enable Remote Services"
+        "Remote Services are off"
         in select_dispatch_route(
             "27.2.0", locally_paired=True, remote_service_enabled=False
         ).reason
