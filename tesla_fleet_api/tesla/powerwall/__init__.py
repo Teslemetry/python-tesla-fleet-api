@@ -59,6 +59,15 @@ from .components import (
     pv_string_voltage,
     pv_strings,
 )
+from .dispatch import (
+    LOCAL_DISPATCH_BLOCKED_FIRMWARE,
+    DispatchRoute,
+    DispatchRouteDecision,
+    RemoteService,
+    gateway_firmware,
+    remote_service,
+    select_dispatch_route,
+)
 from .energysite import (
     ISLAND_MODE_OFF_GRID,
     ISLAND_MODE_ON_GRID,
@@ -97,6 +106,7 @@ __all__ = [
     "GRID_EXPORT_RULES",
     "ISLAND_MODE_OFF_GRID",
     "ISLAND_MODE_ON_GRID",
+    "LOCAL_DISPATCH_BLOCKED_FIRMWARE",
     "OPERATION_MODES",
     "PV_STRINGS",
     "PV_STRING_STATES",
@@ -117,6 +127,8 @@ __all__ = [
     "ControllableDeviceProgram",
     "ControllableDeviceProgramsPayload",
     "ControllerPayload",
+    "DispatchRoute",
+    "DispatchRouteDecision",
     "FirmwareDetails",
     "IslanderPhase",
     "IslanderSide",
@@ -135,6 +147,7 @@ __all__ = [
     "PowerwallRateLimitError",
     "PvString",
     "PvStringState",
+    "RemoteService",
     "SignalValue",
     "SiteInfo",
     "StatusPayload",
@@ -149,6 +162,7 @@ __all__ = [
     "component_serial",
     "component_signal",
     "current_power",
+    "gateway_firmware",
     "islander_frequency",
     "islander_voltage",
     "is_legacy_gateway",
@@ -159,7 +173,9 @@ __all__ = [
     "pv_strings",
     "raw_to_scaled_reserve",
     "raw_to_scaled_soc",
+    "remote_service",
     "scaled_to_raw_reserve",
     "scaled_to_raw_soc",
+    "select_dispatch_route",
     "site_info",
 ]
