@@ -336,6 +336,45 @@ Both wrappers call the underlying primitive, `merge_local_into_cloud(cloud,
 local, owned_keys)`, which is still public for a caller with its own key set
 (`LOCAL_LIVE_STATUS_KEYS`/`LOCAL_SITE_INFO_KEYS` are also exported).
 
+## 6. Choose a route for battery dispatch
+
+Gateway firmware 27.2.0 and later refuses local `dispatch_battery_power` with
+"operation 1770 not granted". Cloud dispatch still works on that firmware
+while Remote Services are enabled on the Powerwall. `select_dispatch_route`
+picks the route and returns a short reason you can show the user:
+
+```python
+from tesla_fleet_api.tesla.powerwall import (
+    DispatchRoute,
+    gateway_firmware,
+    remote_service,
+    select_dispatch_route,
+)
+
+firmware = gateway_firmware(await powerwall_client.get_firmware_details())
+grant = remote_service(await powerwall_client.get_device_controller())
+decision = select_dispatch_route(
+    firmware, locally_paired=True, remote_service_enabled=grant.is_enabled
+)
+if decision.route is DispatchRoute.LOCAL:
+    await powerwall_client.dispatch_battery_power(5000, 60)
+elif decision.route is DispatchRoute.CLOUD:
+    await cloud_energy_site.dispatch_battery_power(power_watts=5000, duration_seconds=60)
+else:
+    print(decision.reason)
+```
+
+- Firmware below 27.2.0: `LOCAL` when locally paired, else `CLOUD`.
+- Firmware 27.2.0 or later: `CLOUD` when Remote Services are enabled, else
+  `UNAVAILABLE`. When the state is unknown (`None`, for example a cloud-only
+  caller that cannot read the gateway), it picks `CLOUD` and the cloud reports
+  any refusal.
+- Firmware that is missing or does not parse is treated as 27.2.0 or later, so
+  it never picks `LOCAL`. A trailing git hash (`"27.2.0 ce38fd36"`) is ignored,
+  so the cloud `site_info` `version` works as input too.
+- `CLOUD` also needs the cloud key paired with the gateway; the selector does
+  not check that.
+
 ## See also
 
 - [Fleet API for Energy Sites](fleet_api_energy_sites.md) - the cloud
