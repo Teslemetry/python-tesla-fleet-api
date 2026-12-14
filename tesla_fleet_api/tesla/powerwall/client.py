@@ -42,6 +42,7 @@ from tesla_protocol.energy_device import (
     transport_pb2,
 )
 
+from ...const import EnergyIslandMode
 from ...exceptions import InvalidResponse
 from ..island import island_mode_rejection
 from . import queries
@@ -83,10 +84,6 @@ OPERATION_MODES: Final = ("self_consumption", "autonomous", "backup")
 # each value sticks and reads back verbatim, and that ``net_meter_mode`` is an
 # independent key left untouched by the write.
 GRID_EXPORT_RULES: Final = ("battery_ok", "pv_only", "never")
-
-# setIslandModeRequest mode values used by both PW2 and PW3.
-_ISLAND_MODE_OFF_GRID: Final = 6
-_ISLAND_MODE_ON_GRID: Final = 1
 
 # Tesla scales the user-facing backup reserve (what the app and Fleet API
 # show, 0-100) into the gateway's raw ``config.json`` value as
@@ -955,7 +952,7 @@ class PowerwallClient:
         mode = (
             mode_override
             if mode_override is not None
-            else (_ISLAND_MODE_OFF_GRID if off_grid else _ISLAND_MODE_ON_GRID)
+            else int(EnergyIslandMode.OFF_GRID if off_grid else EnergyIslandMode.ON_GRID)
         )
 
         teg_payload = self._build_set_island_mode_teg(mode=mode, force=force)

@@ -10,10 +10,12 @@ from typing import Any, Final
 
 from tesla_protocol.energy_device import teg_api_pb2
 
+from tesla_fleet_api.const import EnergyIslandMode
+
 # The two setIslandModeRequest modes that move the contactor: 1 closes it
 # (on-grid) and 6 opens it (off-grid). Mode 2 was seen to set a preference
 # without moving the contactor; no other mode has a known meaning.
-ISLAND_MODES: Final = frozenset({1, 6})
+ISLAND_MODES: Final = frozenset(int(mode) for mode in EnergyIslandMode)
 
 # TEGSetIslandModeResult values meaning the gateway refused the request.
 SET_ISLAND_MODE_REJECTIONS: Final = frozenset(

@@ -8,15 +8,12 @@ import socket
 import struct
 import warnings
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from tesla_fleet_api.const import (
-    AuthorizationRole,
     AuthorizedClientKeyType,
     AuthorizedClientState,
     AuthorizedClientType,
-    AuthorizedVerificationType,
     EnergyDeviceIdentifierType,
     EnergyIslandMode,
     Method,
@@ -26,6 +23,13 @@ from tesla_fleet_api.exceptions import (
     AuthorizedClientWaitExpired,
     InvalidResponse,
     TeslaFleetError,
+)
+from tesla_fleet_api.tesla.authorized_clients import (
+    AuthorizedClient,
+    AuthorizedClients,
+    normalize_role,
+    normalize_state,
+    normalize_verification,
 )
 from tesla_fleet_api.tesla.energysite import (
     EnergySite,
@@ -55,126 +59,22 @@ def _field(payload: dict[str, Any], *keys: str) -> Any:
     return None
 
 
-def _normalize_state(value: Any) -> AuthorizedClientState | int | str | None:
-    """Type a raw ``state`` value against ``AuthorizedClientState``.
-
-    Tesla has not published an OpenAPI schema for this pairing endpoint, so
-    ``const.py``'s enum is the schema of record. A recognized int or member
-    name (case-insensitive) becomes the enum member; a present-but-
-    unrecognized value is returned unchanged rather than dropped to
-    ``None``, since only a genuinely absent field means ``None``. ``bool``
-    is excluded from the int branch since it subclasses ``int`` but is
-    never a legal state code.
-    """
-    if (
-        value is None
-        or isinstance(value, AuthorizedClientState)
-        or isinstance(value, bool)
-    ):
-        return value
-    if isinstance(value, int):
-        try:
-            return AuthorizedClientState(value)
-        except ValueError:
-            return value
-    if isinstance(value, str):
-        try:
-            return AuthorizedClientState[value.strip().upper()]
-        except KeyError:
-            return value
-    return value
-
-
-def _normalize_role(value: Any) -> AuthorizationRole | int | str | None:
-    if value is None or isinstance(value, AuthorizationRole) or isinstance(value, bool):
-        return value
-    if isinstance(value, int):
-        try:
-            return AuthorizationRole(value)
-        except ValueError:
-            return value
-    if isinstance(value, str):
-        try:
-            return AuthorizationRole[value.strip().upper()]
-        except KeyError:
-            return value
-    return value
-
-
-def _normalize_verification(
-    value: Any,
-) -> AuthorizedVerificationType | int | str | None:
-    if (
-        value is None
-        or isinstance(value, AuthorizedVerificationType)
-        or isinstance(value, bool)
-    ):
-        return value
-    if isinstance(value, int):
-        try:
-            return AuthorizedVerificationType(value)
-        except ValueError:
-            return value
-    if isinstance(value, str):
-        try:
-            return AuthorizedVerificationType[value.strip().upper()]
-        except KeyError:
-            return value
-    return value
-
-
 def _parse_client(payload: dict[str, Any]) -> AuthorizedClient:
+    """Parse one Teslemetry ``list_authorized_clients`` entry.
+
+    Public key and state accept the two key-name variants observed for them
+    (``public_key``/``publicKey``, ``state``/``authorized_client_state``).
+    """
     roles = _field(payload, "roles")
     return AuthorizedClient(
         public_key=_field(payload, "public_key", "publicKey"),
-        state=_normalize_state(_field(payload, "state", "authorized_client_state")),
-        roles=[_normalize_role(role) for role in cast(list[object], roles)]
+        state=normalize_state(_field(payload, "state", "authorized_client_state")),
+        roles=[normalize_role(role) for role in cast(list[object], roles)]
         if isinstance(roles, list)
         else None,
-        verification=_normalize_verification(_field(payload, "verification")),
+        verification=normalize_verification(_field(payload, "verification")),
         raw=payload,
     )
-
-
-@dataclass(frozen=True, slots=True)
-class AuthorizedClient:
-    """One entry from a Teslemetry ``list_authorized_clients`` response.
-
-    ``public_key``, ``state``, ``roles``, and ``verification`` are modeled.
-    Tesla has not published this response's schema, so anything else on an
-    entry is available via ``raw`` rather than guessed at. Public key and
-    state accept the two key-name variants observed for them
-    (``public_key``/``publicKey``, ``state``/``authorized_client_state``).
-    """
-
-    public_key: str | None
-    state: AuthorizedClientState | int | str | None
-    roles: list[AuthorizationRole | int | str | None] | None
-    verification: AuthorizedVerificationType | int | str | None
-    raw: dict[str, Any]
-
-
-@dataclass(frozen=True, slots=True)
-class AuthorizedClients:
-    """Parsed result of :meth:`TeslemetryEnergySite.find_authorized_clients`.
-
-    ``clients`` is a list of typed entries parsed from a well-formed
-    response. A ``None`` response body or a response whose shape doesn't
-    match the confirmed envelope raises
-    :class:`~tesla_fleet_api.exceptions.InvalidResponse` instead of being
-    silently collapsed to "no clients" - Tesla's endpoint intermittently
-    returns HTTP 200 with a null body, which is malformed data, not zero
-    clients. A genuinely empty list under either accepted key is not
-    malformed and parses to ``[]``.
-
-    The envelope this unwraps (``{"response": {"authorized_clients": [...]}}``
-    or ``{"response": {"clients": [...]}}``) is pinned from the pairing
-    flow's own defensive handling of this undocumented endpoint - see
-    :class:`AuthorizedClient`.
-    """
-
-    clients: list[AuthorizedClient]
-    raw: Any
 
 
 def _authorized_clients_list(payload: Any) -> list[Any]:
@@ -206,7 +106,7 @@ def _authorized_clients_list(payload: Any) -> list[Any]:
 
 
 def parse_authorized_clients(payload: Any) -> AuthorizedClients:
-    """The one parser for a Teslemetry/aiopowerwall authorized-clients cloud envelope.
+    """The one parser for a Teslemetry authorized-clients cloud envelope.
 
     Parses a raw ``list_authorized_clients()`` response into typed clients.
     Raises :class:`~tesla_fleet_api.exceptions.InvalidResponse` if
@@ -847,7 +747,7 @@ class TeslemetryEnergySite(EnergySite):
                 already-base64-encoded string) - compared against listed
                 entries as base64, matching how the gateway reports keys.
             verify_by_use: Optional async callable that performs a signed
-                local read (e.g. an ``aiopowerwall`` client's
+                local read (e.g. a ``PowerwallEnergySite``'s
                 ``live_status()``). Where the caller has local network
                 access, a successful call is definitive proof the key is
                 usable - the RSA key is the only signer the LAN TEDapi v1r

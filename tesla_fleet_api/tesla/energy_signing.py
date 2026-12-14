@@ -3,9 +3,9 @@
 One stateless scheme serves both the local TEDapi ``/tedapi/v1r`` endpoint and
 Tesla's cloud ``device_command`` endpoint: a ``MessageEnvelope`` is wrapped in a
 ``RoutableMessage`` signed with RSA PKCS#1 v1.5 / SHA-512 over a TLV header
-personalised to the gateway DIN. It matches aiopowerwall's
-``V1rTransport._build_signed_request`` byte for byte; the cloud path was proven
-live on 2026-09-21 with a 30 second TTL.
+personalised to the gateway DIN. The local ``tesla.powerwall`` ``V1rTransport``
+signs through it with a 12 second TTL; the cloud path was proven live on
+2026-09-21 with a 30 second TTL.
 
 There is no session, counter or handshake: the same bytes execute again if
 resent before ``expires_at``. Keep the TTL short.
@@ -28,7 +28,7 @@ from tesla_protocol.energy_device import (
     transport_pb2,
 )
 
-# The cloud round trip needs more than aiopowerwall's 12 s LAN TTL; 30 s
+# The cloud round trip needs more than the local ``V1rTransport``'s 12 s TTL; 30 s
 # worked live through ``device_command``.
 ENERGY_SIGNATURE_TTL_SECONDS = 30
 
