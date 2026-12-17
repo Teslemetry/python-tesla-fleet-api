@@ -1,9 +1,9 @@
 """Tests for the ``TeslemetryVehicle`` ``custom_command/*`` methods added for
 command parity with Teslemetry's source-verified route inventory.
 
-These routes have no public OpenAPI schema, so each test only pins the
-request shape (method, path, JSON body) this library sends - not a live
-response contract.
+Each test pins the request shape (method, path, JSON body) this library
+sends - not a live response contract. Where Teslemetry's openapi.yaml
+documents a route's body, the test follows it.
 """
 
 from __future__ import annotations
@@ -61,12 +61,19 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_set_outlets(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_outlets(1)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_outlets",
-            json={"request": 1},
-        )
+        for request_value, outlet_request in (
+            (0, "off"),
+            (1, "cabin_and_bed"),
+            (2, "cabin"),
+        ):
+            with self.subTest(request=request_value):
+                request.reset_mock()
+                await vehicle.set_outlets(request_value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_outlets",
+                    json={"outlet_request": outlet_request},
+                )
 
     async def test_set_outlet_soc_limit(self) -> None:
         vehicle, request = _make_vehicle()
@@ -79,12 +86,20 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_set_power_feed(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_power_feed(3)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_power_feed",
-            json={"request": 3},
-        )
+        for request_value, power_feed_request in (
+            (0, "off"),
+            (1, "feed_1"),
+            (2, "feed_2"),
+            (3, "feed_1_and_feed_2"),
+        ):
+            with self.subTest(request=request_value):
+                request.reset_mock()
+                await vehicle.set_power_feed(request_value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_power_feed",
+                    json={"power_feed_request": power_feed_request},
+                )
 
     async def test_set_power_feed_soc_limit(self) -> None:
         vehicle, request = _make_vehicle()
@@ -128,7 +143,7 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
         request.assert_awaited_once_with(
             Method.POST,
             f"api/1/vehicles/{VIN}/custom_command/set_trailer_light_test",
-            json={"on": True},
+            json={"start": True},
         )
 
     async def test_set_truck_bed_light_auto(self) -> None:
@@ -151,21 +166,27 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_set_powershare_feature(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_powershare_feature(True)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_powershare_feature",
-            json={"on": True},
-        )
+        for on, value in ((True, "on"), (False, "off")):
+            with self.subTest(on=on):
+                request.reset_mock()
+                await vehicle.set_powershare_feature(on)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_powershare_feature",
+                    json={"request": value},
+                )
 
     async def test_set_powershare_request(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_powershare_request(True)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_powershare_request",
-            json={"on": True},
-        )
+        for on, value in ((True, "on"), (False, "off")):
+            with self.subTest(on=on):
+                request.reset_mock()
+                await vehicle.set_powershare_request(on)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_powershare_request",
+                    json={"request": value},
+                )
 
     async def test_set_powershare_discharge_limit(self) -> None:
         vehicle, request = _make_vehicle()
