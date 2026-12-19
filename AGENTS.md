@@ -97,6 +97,10 @@ the publish approval. Keep `release.yml` a plain top-level workflow, never
 
 - `Router` health check gates **only the primary**. There is deliberately no
   per-backend health matrix.
+- `VehicleRouter` runs routed calls and registered reads one at a time per car.
+  Never cancel, preempt or time out a running read: its late reply stays in the
+  domain queue and the next infotainment command fails to decrypt it. Reads run
+  once per wake, never on a timer.
 - Failover can double-execute a non-idempotent command that failed mid-flight.
   `BluetoothUnconfirmedCommand` must propagate without replay.
 - `set_island_mode`/`go_off_grid`/`reconnect_grid` **must never send the unsigned

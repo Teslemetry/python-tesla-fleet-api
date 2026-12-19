@@ -1497,6 +1497,28 @@ class VehicleBluetooth(
             await self._drop_link_on_failure("infotainment handshake failed", err)
             raise
 
+    async def wait_for_infotainment(self, timeout: float | None = None) -> None:
+        """Wait, without waking the car, until infotainment answers a handshake.
+
+        VCSEC reports a car awake seconds before infotainment finishes booting
+        (measured up to ~16s), so a handshake straight after a wake fails. This
+        re-probes until infotainment answers or ``timeout`` (default: the
+        infotainment boot timeout) passes, and raises ``BluetoothTimeout`` then.
+        It never sends a wake. As with ``handshakeInfotainment``, a final
+        timeout drops the BLE link unless VCSEC reports the car asleep.
+        """
+        if timeout is None:
+            timeout = self._infotainment_boot_timeout
+        try:
+            await self._await_infotainment(timeout, wake=False)
+        except BluetoothTimeout:
+            if not await self._vehicle_asleep():
+                await self._drop_link("infotainment did not answer")
+            raise
+        except BaseException as err:
+            await self._drop_link_on_failure("infotainment handshake failed", err)
+            raise
+
     async def _ensure_handshake(self, domain: Domain) -> None:
         if not self._sessions[domain].ready:
             await self._handshake(domain)

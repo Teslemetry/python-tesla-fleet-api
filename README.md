@@ -217,7 +217,7 @@ for the connection-event contract.
 
 ### Routing and Failover
 
-The `Router` class composes an ordered list of two-or-more backends that share a common method surface and dispatches each method call down the chain, automatically failing over when a backend could not reach the device. `VehicleRouter` and `EnergySiteRouter` are thin entity-specific subclasses. A common setup is a local `VehicleBluetooth` primary with a cloud fallback (e.g. a `TeslemetryVehicle`), so commands go over Bluetooth when the vehicle is reachable and route to the cloud otherwise:
+The `Router` class composes an ordered list of two-or-more backends that share a common method surface and dispatches each method call down the chain, automatically failing over when a backend could not reach the device. `EnergySiteRouter` is a thin entity-specific subclass. `VehicleRouter` also runs every routed call, and every Bluetooth read it is given, one at a time per car; see [Command and Read Queue](docs/bluetooth_vehicles.md#command-and-read-queue-vehiclerouter). A common setup is a local `VehicleBluetooth` primary with a cloud fallback (e.g. a `TeslemetryVehicle`), so commands go over Bluetooth when the vehicle is reachable and route to the cloud otherwise:
 
 ```python
 import asyncio

@@ -169,6 +169,12 @@ INFO-domain command sent straight after can still time out. With
 false negative even when the vehicle wakes (and still matches
 `except BluetoothTimeout`).
 
+When something else woke the car (a door, the Tesla app, a sleep-status
+broadcast saying awake), `wait_for_infotainment(timeout=None)` waits for
+infotainment the same way without sending a wake: it re-sends only the
+handshake, for up to 20 seconds by default, and raises `BluetoothTimeout` if
+infotainment does not answer.
+
 A vehicle woken and then left idle can fall back asleep within about 80
 seconds, so issue commands promptly after waking, and keep one BLE connection
 open across related commands instead of reconnecting for each command.
@@ -735,6 +741,93 @@ persists across reconnects until the returned, idempotent `unsubscribe()`
 closure is called. As with broadcast listeners, one callback raising an
 exception is logged and does not prevent later callbacks from running;
 `KeyboardInterrupt` and `SystemExit` still propagate.
+
+## Command and Read Queue (`VehicleRouter`)
+
+A `VehicleRouter` keeps one queue per car. Every routed call, whether it goes
+over Bluetooth or to the cloud, and every Bluetooth read registered on the
+router takes one turn, so only one runs at a time:
+
+- Commands run in the order they arrive.
+- A read starts only when no command is waiting, so a waiting command goes
+  ahead of a waiting read.
+- A running read always finishes. The router never cancels, preempts or adds
+  a timeout to it: a read cancelled mid-message would leave its late reply in
+  the domain queue, where the next infotainment command would take it and fail
+  to decrypt. A command that arrives during a read waits for it: about a second
+  on a connected link, up to 20 seconds while a freshly woken car's
+  infotainment boots (see the read checks below), and up to the connection
+  retry budget when the link fails.
+
+Use one router per car: two routers over the same `VehicleBluetooth` have two
+queues. Code that uses the primary directly (for example `router.primary.connect()`)
+takes a turn first, so it does not run in the middle of a read:
+
+```python
+async with router.turn():
+    await router.primary.connect()
+    await router.flash_lights()  # routed calls inside the turn run at once
+```
+
+Only calls made by the task that holds the turn run at once. A routed call from
+another task, such as one started with `asyncio.gather` or `create_task` inside
+the block, waits for the turn to end, so awaiting it inside the block never
+finishes.
+
+### Registered reads
+
+A read type is a `VehicleRead`: a `name` and an async `read(vehicle)` that
+returns a decoded value, or `None` when the car answered without usable data.
+The library ships `CHARGE_ON_SOLAR`, which returns a `ChargeOnSolar` with
+`enabled` and `lower_charge_limit`, and `None` for a refused request or a reply
+without the charge-on-solar setting.
+
+```python
+from tesla_fleet_api.router import CHARGE_ON_SOLAR, VehicleRouter
+
+router = VehicleRouter(bluetooth_vehicle, cloud_vehicle, health=car_in_range)
+
+def on_charge_on_solar(value):
+    print(value.enabled, value.lower_charge_limit)
+
+unsubscribe = router.register_read(CHARGE_ON_SOLAR, on_charge_on_solar)
+```
+
+The callback gets only successfully decoded values. A failed read (a
+`BleakError`, `TeslaFleetError` or `TimeoutError`) is logged at `DEBUG` and
+calls nothing. Registering needs a primary with `vehicle_state()` and
+`wait_for_infotainment()`, such as `VehicleBluetooth`.
+
+Reads run once per wake. There is no timer, so the router never polls the car:
+
+- The router follows its primary's `VehicleStatus` sleep-status broadcasts, and
+  `router.set_awake(awake)` takes the car's state from elsewhere, such as a
+  cloud stream. A change to awake starts a new wake and queues every registered
+  read once. Call `set_awake` from the event loop.
+- `router.request_reads()` queues the reads that have not succeeded during this
+  wake, for example when the car comes into Bluetooth range while awake.
+- Registering a read while the car is awake queues it, unless it already
+  succeeded this wake.
+
+A change made in the Tesla app while the car stays awake shows after its next
+wake.
+
+Each read's turn checks, in order, and stops at the first that fails, without
+waking the car:
+
+1. The router believes the car is awake, and `router.is_healthy()` is true (the
+   `health` check, for example Bluetooth presence).
+2. `vehicle_state()` returns a `VehicleStatus` reporting awake.
+3. `wait_for_infotainment()` succeeds: infotainment answers a handshake within
+   20 seconds. The car reports awake 4-16 seconds before infotainment finishes
+   booting, so a read started by a wake waits here. It re-sends only the
+   handshake, never a wake. A car whose infotainment does not answer gets no
+   read this time.
+4. The read itself.
+
+A command that arrives while a read waits for infotainment waits with it, up to
+those 20 seconds. Infotainment commands would wait for the boot anyway; vehicle
+security commands, such as `door_lock()`, are the ones that can be held up.
 
 ## Media Commands
 

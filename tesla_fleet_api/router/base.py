@@ -228,8 +228,8 @@ class Router(Generic[PrimaryT, SecondaryT]):
 
     The class is deliberately unbound over its two type parameters and
     entity-agnostic so the same pattern can wrap vehicles or energy sites; the
-    :class:`VehicleRouter` and :class:`EnergySiteRouter` subclasses are thin
-    entity-specific names over it.
+    :class:`EnergySiteRouter` subclass is a thin entity-specific name over it,
+    and :class:`VehicleRouter` adds a per-car queue for calls and reads.
     """
 
     _backends: tuple[Any, ...]
