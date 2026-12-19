@@ -193,11 +193,11 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
         """
         primary = self.primary
         if not callable(getattr(primary, "vehicle_state", None)) or not callable(
-            getattr(primary, "handshakeInfotainment", None)
+            getattr(primary, "wait_for_infotainment", None)
         ):
             raise TypeError(
                 f"{type(primary).__name__} cannot run Bluetooth reads: it needs "
-                "vehicle_state() and handshakeInfotainment()"
+                "vehicle_state() and wait_for_infotainment()"
             )
         registration = self._registrations.get(read_type.name)
         if registration is None:
@@ -300,8 +300,10 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
             if not await self.is_healthy():
                 LOGGER.debug("read=%s result=skipped reason=unhealthy", name)
                 return
-            # Checks that never wake the car: VCSEC status first, then an
-            # infotainment handshake, which fails on a sleeping car.
+            # Checks that never wake the car: VCSEC status first, then wait
+            # for infotainment to answer a handshake. A wake broadcast arrives
+            # seconds before infotainment finishes booting, so one handshake
+            # straight away would fail and lose the read for this wake.
             status = await primary.vehicle_state()
             if (
                 not isinstance(status, VehicleStatus)
@@ -318,7 +320,7 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
                     # change, and no read would run for it.
                     self.set_awake(False)
                 return
-            await primary.handshakeInfotainment()
+            await primary.wait_for_infotainment()
             value = await registration.read_type.read(primary)
         except _EXPECTED_READ_ERRORS as e:
             LOGGER.debug("read=%s result=error error=%s: %s", name, type(e).__name__, e)

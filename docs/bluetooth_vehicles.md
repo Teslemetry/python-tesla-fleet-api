@@ -169,6 +169,12 @@ INFO-domain command sent straight after can still time out. With
 false negative even when the vehicle wakes (and still matches
 `except BluetoothTimeout`).
 
+When something else woke the car (a door, the Tesla app, a sleep-status
+broadcast saying awake), `wait_for_infotainment(timeout=None)` waits for
+infotainment the same way without sending a wake: it re-sends only the
+handshake, for up to 20 seconds by default, and raises `BluetoothTimeout` if
+infotainment does not answer.
+
 A vehicle woken and then left idle can fall back asleep within about 80
 seconds, so issue commands promptly after waking, and keep one BLE connection
 open across related commands instead of reconnecting for each command.
@@ -788,7 +794,7 @@ unsubscribe = router.register_read(CHARGE_ON_SOLAR, on_charge_on_solar)
 The callback gets only successfully decoded values. A failed read (a
 `BleakError`, `TeslaFleetError` or `TimeoutError`) is logged at `DEBUG` and
 calls nothing. Registering needs a primary with `vehicle_state()` and
-`handshakeInfotainment()`, such as `VehicleBluetooth`.
+`wait_for_infotainment()`, such as `VehicleBluetooth`.
 
 Reads run once per wake. There is no timer, so the router never polls the car:
 
@@ -810,9 +816,16 @@ waking the car:
 1. The router believes the car is awake, and `router.is_healthy()` is true (the
    `health` check, for example Bluetooth presence).
 2. `vehicle_state()` returns a `VehicleStatus` reporting awake.
-3. `handshakeInfotainment()` succeeds. On a sleeping car it fails rather than
-   waking it.
+3. `wait_for_infotainment()` succeeds: infotainment answers a handshake within
+   20 seconds. The car reports awake 4-16 seconds before infotainment finishes
+   booting, so a read started by a wake waits here. It re-sends only the
+   handshake, never a wake. A car whose infotainment does not answer gets no
+   read this time.
 4. The read itself.
+
+A command that arrives while a read waits for infotainment waits with it, up to
+those 20 seconds. Infotainment commands would wait for the boot anyway; vehicle
+security commands, such as `door_lock()`, are the ones that can be held up.
 
 ## Media Commands
 

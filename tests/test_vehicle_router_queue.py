@@ -31,6 +31,7 @@ from tesla_protocol.command.universal_message_pb2 import (
 )
 from tesla_protocol.command.vcsec_pb2 import (
     FromVCSECMessage,
+    RKEAction_E,
     UnsignedMessage,
     VehicleSleepStatus_E,
     VehicleStatus,
@@ -61,6 +62,7 @@ SOLAR = "getChargeOnSolarFeatureRequest"
 FLASH = "vehicleControlFlashLightsAction"
 HONK = "vehicleControlHonkHornAction"
 LOCK = "RKEAction"
+WAKE = "wake"
 
 
 def charge_on_solar_reply(
@@ -105,6 +107,8 @@ class FakeCar:
         self.solar_reply: RoutableMessage | BaseException = SOLAR_ON_50
         self.holds: dict[str, asyncio.Event] = {}
         self.started: dict[str, asyncio.Event] = {}
+        # Infotainment handshakes that go unanswered before it has booted.
+        self.unanswered_handshakes = 0
 
     def hold(self, label: str) -> asyncio.Event:
         """Keep the reply to ``label`` open until the returned event is set."""
@@ -118,6 +122,8 @@ class FakeCar:
         plaintext = decrypt_sent_command(self.vehicle, msg)
         if msg.to_destination.domain == Domain.DOMAIN_VEHICLE_SECURITY:
             unsigned = UnsignedMessage.FromString(plaintext)
+            if unsigned.RKEAction == RKEAction_E.RKE_ACTION_WAKE_VEHICLE:
+                return WAKE
             if unsigned.HasField("InformationRequest"):
                 return STATUS
             return unsigned.ListFields()[0][0].name
@@ -131,6 +137,11 @@ class FakeCar:
             self.started[label].set()
             await self.holds[label].wait()
         self.log.append(("end", label))
+        if label == HANDSHAKE and self.unanswered_handshakes > 0:
+            self.unanswered_handshakes -= 1
+            # Stands in for the probe's own timeout, which lets other tasks run.
+            await asyncio.sleep(0.01)
+            raise BluetoothTimeout()
         if label == HANDSHAKE:
             return None
         if label == STATUS:
@@ -328,6 +339,42 @@ class FailedRepliesCallNothing(VehicleRouterQueueTestCase):
 
     async def test_timeout(self) -> None:
         await self.assert_no_callback(BluetoothTimeout())
+
+
+class ReadsWaitForInfotainmentToBoot(VehicleRouterQueueTestCase):
+    """A wake broadcast arrives 4-16s before infotainment answers (OBSERVATIONS.md)."""
+
+    async def test_read_started_by_a_wake_waits_for_infotainment(self) -> None:
+        router, car, values = self.make_router()
+        car.unanswered_handshakes = 3
+
+        router.primary._on_message(status_broadcast(AWAKE))  # pyright: ignore[reportPrivateUsage]
+        await self.settle(router)
+
+        self.assertEqual(car.sent(), [STATUS] + [HANDSHAKE] * 4 + [SOLAR])
+        self.assertEqual(values, [ChargeOnSolar(enabled=True, lower_charge_limit=50.0)])
+
+    async def test_infotainment_that_never_answers_gets_no_read(self) -> None:
+        router, car, values = self.make_router()
+        setattr(router.primary, "_infotainment_boot_timeout", 0.05)
+        car.unanswered_handshakes = 1000
+        router.set_awake(True)
+        await asyncio.wait_for(self.wait_for_label(car, HANDSHAKE), 1)
+        command = asyncio.create_task(router.door_lock())
+
+        await asyncio.wait_for(command, 1)
+        await self.settle(router)
+
+        sent = car.sent()
+        self.assertNotIn(SOLAR, sent)
+        self.assertNotIn(WAKE, sent)
+        self.assertEqual(sent[-1], LOCK)
+        self.assertEqual(sent.count(LOCK), 1)
+        self.assertEqual(values, [])
+
+    async def wait_for_label(self, car: FakeCar, label: str) -> None:
+        while label not in car.sent():
+            await asyncio.sleep(0)
 
 
 class ReadsRunOncePerWake(VehicleRouterQueueTestCase):
