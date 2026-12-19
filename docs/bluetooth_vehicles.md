@@ -798,19 +798,37 @@ The callback gets only successfully decoded values. A failed read (a
 calls nothing. Registering needs a primary with `vehicle_state()` and
 `wait_for_infotainment()`, such as `VehicleBluetooth`.
 
-Reads run once per wake. There is no timer, so the router never polls the car:
+Reads run when the car wakes and whenever you request them while it is awake.
+The router has no timer of its own: a caller that wants fresh values, such as a
+Home Assistant coordinator, calls `request_reads()` on its own refresh
+interval.
 
 - The router follows its primary's `VehicleStatus` sleep-status broadcasts, and
   `router.set_awake(awake)` takes the car's state from elsewhere, such as a
-  cloud stream. A change to awake starts a new wake and queues every registered
-  read once. Call `set_awake` from the event loop.
-- `router.request_reads()` queues the reads that have not succeeded during this
-  wake, for example when the car comes into Bluetooth range while awake.
-- Registering a read while the car is awake queues it, unless it already
-  succeeded this wake.
+  cloud stream. A change to awake queues every registered read. Repeated
+  "awake" reports while the car is already awake queue nothing. Call
+  `set_awake` from the event loop.
+- `router.request_reads()` queues every registered read, and
+  `router.request_reads(CHARGE_ON_SOLAR)` queues only the read types passed.
+  Call it from a coordinator's refresh interval, or when the car comes into
+  Bluetooth range while awake. It does nothing while the router believes the
+  car is not awake, so an interval that keeps running while the car sleeps
+  sends nothing to it. A read type that is not registered is ignored. Call it
+  from the event loop.
+- A read that is already waiting for its turn, or running, is not queued
+  again. A request made while a read runs gets that read's value.
+- Registering a read while the car is awake queues it.
 
-A change made in the Tesla app while the car stays awake shows after its next
-wake.
+```python
+async def refresh() -> None:  # called on the coordinator's interval
+    router.request_reads(CHARGE_ON_SOLAR)  # the value arrives at on_charge_on_solar
+```
+
+Each refresh read takes the Bluetooth link, and a held link keeps the car awake
+(see `OBSERVATIONS.md`), so a short interval can delay the car going to sleep.
+Give the router a `health` check, such as Bluetooth presence, when refreshing on
+an interval: without one, each refresh while the car is awake but out of range
+tries to connect, and a command that arrives meanwhile waits for that attempt.
 
 Each read's turn checks, in order, and stops at the first that fails, without
 waking the car:
@@ -822,7 +840,7 @@ waking the car:
    20 seconds. The car reports awake 4-16 seconds before infotainment finishes
    booting, so a read started by a wake waits here. It re-sends only the
    handshake, never a wake. A car whose infotainment does not answer gets no
-   read this time.
+   read this time; the next request tries again.
 4. The read itself.
 
 A command that arrives while a read waits for infotainment waits with it, up to

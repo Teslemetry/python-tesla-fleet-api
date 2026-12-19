@@ -100,7 +100,9 @@ the publish approval. Keep `release.yml` a plain top-level workflow, never
 - `VehicleRouter` runs routed calls and registered reads one at a time per car.
   Never cancel, preempt or time out a running read: its late reply stays in the
   domain queue and the next infotainment command fails to decrypt it. Reads run
-  once per wake, never on a timer.
+  on wake and on each `request_reads()` while awake (coordinators call it on
+  their refresh interval); the router itself has no timer and never wakes the
+  car to read.
 - Failover can double-execute a non-idempotent command that failed mid-flight.
   `BluetoothUnconfirmedCommand` must propagate without replay.
 - `set_island_mode`/`go_off_grid`/`reconnect_grid` **must never send the unsigned
