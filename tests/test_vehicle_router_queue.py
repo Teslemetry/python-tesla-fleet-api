@@ -396,6 +396,22 @@ class ReadsRunOncePerWake(VehicleRouterQueueTestCase):
         self.assertEqual(car.sent(), [STATUS, HANDSHAKE, SOLAR] * 2)
         self.assertEqual(len(values), 2)
 
+    async def test_request_reads_during_a_read_does_not_repeat_it(self) -> None:
+        router, car, values = self.make_router()
+        release_read = car.hold(SOLAR)
+        router.set_awake(True)
+        await asyncio.wait_for(car.started[SOLAR].wait(), 1)
+
+        later: list[ChargeOnSolar] = []
+        router.request_reads()
+        router.register_read(CHARGE_ON_SOLAR, later.append)
+        release_read.set()
+        await self.settle(router)
+
+        self.assertEqual(car.sent(), [STATUS, HANDSHAKE, SOLAR])
+        self.assertEqual(len(values), 1)
+        self.assertEqual(len(later), 1)
+
     async def test_request_reads_retries_a_read_that_failed_this_wake(self) -> None:
         router, car, values = self.make_router()
         car.solar_reply = BluetoothTimeout()

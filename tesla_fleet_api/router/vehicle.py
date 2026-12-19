@@ -285,7 +285,9 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
                 name = next(iter(self._pending))
                 del self._pending[name]
                 registration = self._registrations.get(name)
-                if registration is not None:
+                # A read queued again while it was running (request_reads or a
+                # new callback) may have succeeded since; once per wake.
+                if registration is not None and name not in self._done:
                     await self._run_read(registration)
             finally:
                 self._queue.release()
