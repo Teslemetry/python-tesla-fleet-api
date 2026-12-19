@@ -6,7 +6,7 @@ in arrival order and go ahead of waiting reads; a running read always
 finishes; a read runs only on a car that is awake, in range and answering; its
 callback gets only successfully decoded values.
 
-Intent (the owner's ruling "We need coordinators to refresh"): a read runs on
+Intent (coordinators refresh reads on their own interval): a read runs on
 every wake and again each time a coordinator requests it while the car is
 awake, queued behind commands, never more than once at a time per read type.
 

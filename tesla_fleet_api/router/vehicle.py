@@ -324,7 +324,7 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
             # Checks that never wake the car: VCSEC status first, then wait
             # for infotainment to answer a handshake. A wake broadcast arrives
             # seconds before infotainment finishes booting, so one handshake
-            # straight away would fail and lose the read for this wake.
+            # straight away would fail the read the wake started.
             status = await primary.vehicle_state()
             if (
                 not isinstance(status, VehicleStatus)
