@@ -1,0 +1,977 @@
+{
+  "_provenance": {
+    "source": "https://api.teslemetry.com/openapi.yaml",
+    "info_version": "2.0.0",
+    "sha256": "dd0de33bba876a8c10303bbd1cd8d7866a19dbe34dbb7236fc9ef4672ba5e68e"
+  },
+  "routes": {
+    "GET charge_on_solar": {
+      "body_required": false,
+      "schema": null
+    },
+    "GET managed_charging_sites": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST add_managed_charging_site": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "public_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "din": {
+            "type": "string",
+            "minLength": 1
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "public_key",
+          "din",
+          "latitude",
+          "longitude"
+        ]
+      }
+    },
+    "POST auto_secure_vehicle": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST cancel_soh_test": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST charge_on_solar": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "lowerChargeLimit": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "upperChargeLimit": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "POST clear_pin_to_drive": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "description": "PIN to clear",
+            "minLength": 4,
+            "maxLength": 4
+          }
+        },
+        "required": [
+          "pin"
+        ]
+      }
+    },
+    "POST closure": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "frontDriverDoor": {
+            "type": "string",
+            "enum": [
+              "none",
+              "move",
+              "stop",
+              "open",
+              "close"
+            ],
+            "default": "none"
+          },
+          "frontPassengerDoor": {
+            "type": "string",
+            "enum": [
+              "none",
+              "move",
+              "stop",
+              "open",
+              "close"
+            ],
+            "default": "none"
+          },
+          "rearDriverDoor": {
+            "type": "string",
+            "enum": [
+              "none",
+              "move",
+              "stop",
+              "open",
+              "close"
+            ],
+            "default": "none"
+          },
+          "rearPassengerDoor": {
+            "type": "string",
+            "enum": [
+              "none",
+              "move",
+              "stop",
+              "open",
+              "close"
+            ],
+            "default": "none"
+          },
+          "rearTrunk": {
+            "type": "string",
+            "enum": [
+              "none",
+              "move",
+              "stop",
+              "open",
+              "close"
+            ],
+            "default": "none"
+          },
+          "frontTrunk": {
+            "type": "string",
+            "enum": [
+              "none",
+              "move",
+              "stop",
+              "open",
+              "close"
+            ],
+            "default": "none"
+          },
+          "chargePort": {
+            "type": "string",
+            "enum": [
+              "none",
+              "move",
+              "stop",
+              "open",
+              "close"
+            ],
+            "default": "none"
+          },
+          "tonneau": {
+            "type": "string",
+            "enum": [
+              "none",
+              "move",
+              "stop",
+              "open",
+              "close"
+            ],
+            "default": "none"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "POST dashcam_save": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST front_zone_light": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "med",
+              "high"
+            ]
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST get_nearby_charging_sites": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "include_metadata": {
+            "type": "boolean"
+          },
+          "radius": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "POST get_rate_tariff": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST hvac_recirculation": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST navigation_gps_destination": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "replace",
+              "prepend",
+              "append"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "lat",
+          "lon"
+        ]
+      }
+    },
+    "POST parental_controls": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "activate": {
+            "type": "boolean"
+          },
+          "pin": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 4
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "activate",
+          "pin"
+        ]
+      }
+    },
+    "POST parental_controls_clear_pin": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 4
+          }
+        },
+        "required": [
+          "pin"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST parental_controls_clear_pin_admin": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST parental_controls_enable_setting": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "setting": {
+            "type": "string",
+            "enum": [
+              "speed_limit",
+              "acceleration",
+              "safety_features",
+              "curfew"
+            ]
+          },
+          "enable": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "setting",
+          "enable"
+        ]
+      }
+    },
+    "POST parental_controls_set_speed_limit": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "limit_mph": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "limit_mph"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST ping": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST play_video": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "https://www.youtube.com/watch?v=BO1XXRwp3mc"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST rear_zone_light": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "med",
+              "high"
+            ]
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST remove_key": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST remove_managed_charging_site": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "public_key": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST seat_heater": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "frontLeft": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "frontRight": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "rearLeft": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "rearRight": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "rearLeftBack": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "rearCenter": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "rearRightBack": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "thirdRowLeft": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "thirdRowRight": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        }
+      }
+    },
+    "POST set_distance_unit": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "miles",
+              "kilometers"
+            ]
+          }
+        },
+        "required": [
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_energy_display_format": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "percentage",
+              "distance"
+            ]
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_keep_accessory_power_mode": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_keep_on_cabin_12v_port": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_keep_on_cabin_48v_port": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_lightbar_brightness": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "brightness": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "brightness"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_lightbar_ditch": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_lightbar_middle": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_low_power_mode": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_outlet_soc_limit": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "percent"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_outlets": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "outlet_request": {
+            "type": "string",
+            "enum": [
+              "off",
+              "cabin_and_bed",
+              "cabin"
+            ]
+          }
+        },
+        "required": [
+          "outlet_request"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_power_feed": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "power_feed_request": {
+            "type": "string",
+            "enum": [
+              "off",
+              "feed_1",
+              "feed_2",
+              "feed_1_and_feed_2"
+            ]
+          }
+        },
+        "required": [
+          "power_feed_request"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_power_feed_soc_limit": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "percent"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_powershare_discharge_limit": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "percent"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_powershare_feature": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "enum": [
+              "off",
+              "on"
+            ]
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_powershare_request": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "enum": [
+              "off",
+              "on"
+            ]
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_rate_tariff": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST set_suspension_level": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "low",
+              "medium",
+              "high",
+              "very_high",
+              "extract"
+            ]
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_temperature_unit": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "fahrenheit",
+              "celsius"
+            ]
+          }
+        },
+        "required": [
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_tent_mode": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_time_display_format": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "12",
+              "24"
+            ]
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_tire_pressure_unit": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "psi",
+              "bar"
+            ]
+          }
+        },
+        "required": [
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_trailer_light_test": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_truck_bed_light_auto": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST set_truck_bed_light_brightness": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "brightness": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "brightness"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "POST start_light_show": {
+      "body_required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "show_index": {
+            "type": "integer",
+            "description": "Index of the light show to play"
+          },
+          "start_time": {
+            "type": "integer",
+            "description": "Start time in milliseconds since epoch"
+          },
+          "volume": {
+            "type": "number",
+            "description": "Volume level for the light show"
+          },
+          "dance_moves": {
+            "type": "boolean",
+            "description": "Enable dance moves during the light show"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "show_index"
+        ]
+      }
+    },
+    "POST start_manual_preconditioning": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST stop_light_show": {
+      "body_required": false,
+      "schema": null
+    },
+    "POST stop_manual_preconditioning": {
+      "body_required": false,
+      "schema": null
+    }
+  }
+}

@@ -327,11 +327,10 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
             f"api/1/vehicles/{self.vin}/custom_command/charge_on_solar",
         )
 
-    # Below: custom_command routes. set_outlets, set_power_feed,
-    # set_trailer_light_test and the two set_powershare_* bodies follow
-    # Teslemetry's openapi.yaml. The other body key names are inferred from
-    # tesla-protocol field names and the confirmed
-    # set_keep_accessory_power_mode {on: bool} shape.
+    # Below: custom_command routes. Their body keys must match Teslemetry's
+    # openapi.yaml, which rejects unknown keys;
+    # tests/test_teslemetry_custom_command_schemas.py checks them against a
+    # pinned copy of each route's schema.
 
     async def set_front_zone_lights(self, level: int) -> dict[str, Any]:
         """Sets front zone light level (0=off, 1=low, 2=med, 3=high).
@@ -653,7 +652,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         self,
         count: int | None = None,
         radius: int | None = None,
-        detail: bool | None = None,
+        include_metadata: bool | None = None,
     ) -> dict[str, Any]:
         """Returns the charging sites near the current location of the vehicle."""
         data: dict[str, Any] = {}
@@ -661,8 +660,8 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
             data["count"] = count
         if radius is not None:
             data["radius"] = radius
-        if detail is not None:
-            data["detail"] = detail
+        if include_metadata is not None:
+            data["include_metadata"] = include_metadata
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/get_nearby_charging_sites",
