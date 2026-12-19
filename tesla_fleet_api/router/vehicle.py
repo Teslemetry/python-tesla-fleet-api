@@ -107,17 +107,18 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
     ``async with router.turn():``. Two routers over the same car have two
     queues, so use one router per car.
 
-    Reads are registered by type (:meth:`register_read`) and run once per wake:
-    when the router learns the car woke (its primary's sleep-status broadcasts,
-    or :meth:`set_awake`), and for reads not yet done this wake when
-    :meth:`request_reads` is called. There is no timer.
+    Reads are registered by type (:meth:`register_read`). They run when the
+    router learns the car woke (its primary's sleep-status broadcasts, or
+    :meth:`set_awake`) and each time :meth:`request_reads` is called while the
+    car is awake, for example from a coordinator's refresh interval. The router
+    has no timer of its own and never wakes the car to read.
     """
 
     _queue: _TurnQueue
     _registrations: dict[str, _Registration]
     _awake: bool
-    _done: set[str]
     _pending: dict[str, None]
+    _running: str | None
     _worker: asyncio.Task[None] | None
     _sleep_unsubscribe: Unsubscribe | None
 
@@ -135,9 +136,9 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
         self._queue = _TurnQueue()
         self._registrations = {}
         self._awake = False
-        self._done = set()
         # Insertion-ordered set of read type names waiting for a turn.
         self._pending = {}
+        self._running = None
         self._worker = None
         self._sleep_unsubscribe = None
 
@@ -184,12 +185,11 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
     def register_read(
         self, read_type: VehicleRead[T], callback: Callable[[T], None]
     ) -> Unsubscribe:
-        """Run ``read_type`` once per wake and pass each value it reads to ``callback``.
+        """Run ``read_type`` and pass each value it reads to ``callback``.
 
         ``callback`` receives only successfully decoded values; a failed read
         or an empty reply calls nothing. Registering while the car is awake
-        queues the read unless it already succeeded this wake. Returns a
-        function that removes this callback.
+        queues the read. Returns a function that removes this callback.
         """
         primary = self.primary
         if not callable(getattr(primary, "vehicle_state", None)) or not callable(
@@ -209,7 +209,7 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
             )
         registration.callbacks.append(callback)
         self._follow_sleep_status()
-        if self._awake and read_type.name not in self._done:
+        if self._awake:
             self._queue_reads([read_type.name])
 
         def unsubscribe() -> None:
@@ -229,27 +229,39 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
     def set_awake(self, awake: bool) -> None:
         """Tell the router whether the car is awake, e.g. from the cloud stream.
 
-        A change to awake starts a new wake and queues every registered read
-        once. Must be called from the event loop.
+        A change to awake queues every registered read. Must be called from
+        the event loop.
         """
         if awake == self._awake:
             return
         self._awake = awake
         if awake:
-            self._done.clear()
             self._queue_reads(list(self._registrations))
         else:
             self._pending.clear()
 
-    def request_reads(self) -> None:
-        """Queue the registered reads that have not succeeded this wake.
+    def request_reads(self, *read_types: VehicleRead[Any]) -> None:
+        """Queue the given registered reads, or every registered read if none are given.
 
-        For a car coming into Bluetooth range while already awake. Does
-        nothing while the car is not awake.
+        Call it from a coordinator's refresh interval, or when the car comes
+        into Bluetooth range while already awake. Each queued read takes its
+        own turn behind any waiting command, and its value goes to the
+        callbacks passed to :meth:`register_read`. A read already waiting or
+        running is not queued again; a read type that is not registered is
+        ignored. Does nothing while the car is not awake, so a refresh never
+        reaches a sleeping car. Must be called from the event loop.
         """
         if not self._awake:
             return
-        self._queue_reads([n for n in self._registrations if n not in self._done])
+        if not read_types:
+            self._queue_reads(list(self._registrations))
+            return
+        names: list[str] = []
+        for read_type in read_types:
+            registration = self._registrations.get(read_type.name)
+            if registration is not None and registration.read_type is read_type:
+                names.append(read_type.name)
+        self._queue_reads(names)
 
     def _follow_sleep_status(self) -> None:
         if self._sleep_unsubscribe is not None:
@@ -268,7 +280,12 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
 
     def _queue_reads(self, names: list[str]) -> None:
         for name in names:
-            self._pending[name] = None
+            # A request made while the same read runs is answered by that
+            # read: its value reaches every callback registered by the time
+            # it returns, so reading again straight after would only add
+            # Bluetooth traffic. If that read fails, the next request retries.
+            if name != self._running:
+                self._pending[name] = None
         if self._pending and (self._worker is None or self._worker.done()):
             self._worker = asyncio.get_running_loop().create_task(
                 self._run_reads(), name=f"{type(self).__name__} reads"
@@ -285,10 +302,12 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
                 name = next(iter(self._pending))
                 del self._pending[name]
                 registration = self._registrations.get(name)
-                # A read queued again while it was running (request_reads or a
-                # new callback) may have succeeded since; once per wake.
-                if registration is not None and name not in self._done:
-                    await self._run_read(registration)
+                if registration is not None:
+                    self._running = name
+                    try:
+                        await self._run_read(registration)
+                    finally:
+                        self._running = None
             finally:
                 self._queue.release()
 
@@ -305,7 +324,7 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
             # Checks that never wake the car: VCSEC status first, then wait
             # for infotainment to answer a handshake. A wake broadcast arrives
             # seconds before infotainment finishes booting, so one handshake
-            # straight away would fail and lose the read for this wake.
+            # straight away would fail the read the wake started.
             status = await primary.vehicle_state()
             if (
                 not isinstance(status, VehicleStatus)
@@ -319,7 +338,8 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
                     == VehicleSleepStatus_E.VEHICLE_SLEEP_STATUS_ASLEEP
                 ):
                     # Without this the car's next wake would not register as a
-                    # change, and no read would run for it.
+                    # change, and refresh requests would keep reading VCSEC
+                    # status from a sleeping car.
                     self.set_awake(False)
                 return
             await primary.wait_for_infotainment()
@@ -334,7 +354,6 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
             LOGGER.debug("read=%s result=empty", name)
             return
         LOGGER.debug("read=%s result=success", name)
-        self._done.add(name)
         for callback in list(registration.callbacks):
             try:
                 callback(value)

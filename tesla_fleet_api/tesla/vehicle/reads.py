@@ -1,8 +1,9 @@
 """Read types a :class:`~tesla_fleet_api.router.VehicleRouter` runs over Bluetooth.
 
 A read type names one piece of vehicle data and knows how to fetch and decode
-it from a Bluetooth vehicle. The router runs each registered read once per
-wake, in its per-car queue; see ``docs/bluetooth_vehicles.md``.
+it from a Bluetooth vehicle. The router runs registered reads when the car
+wakes and when asked to (for example by a coordinator's refresh interval), in
+its per-car queue; see ``docs/bluetooth_vehicles.md``.
 """
 
 from __future__ import annotations

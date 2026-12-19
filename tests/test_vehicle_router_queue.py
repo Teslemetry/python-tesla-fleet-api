@@ -3,8 +3,12 @@
 Intent (approved plan for a generic Bluetooth read capability): every routed
 command and every registered read for one car runs one at a time; commands run
 in arrival order and go ahead of waiting reads; a running read always
-finishes; a read runs only once per wake and only on a car that is awake, in
-range and answering; its callback gets only successfully decoded values.
+finishes; a read runs only on a car that is awake, in range and answering; its
+callback gets only successfully decoded values.
+
+Intent (coordinators refresh reads on their own interval): a read runs on
+every wake and again each time a coordinator requests it while the car is
+awake, queued behind commands, never more than once at a time per read type.
 
 The car is the mocked BLE transport: ``_send`` is replaced by ``FakeCar.send``,
 which logs each message by what it asks for and can hold a reply open until a
@@ -48,6 +52,7 @@ from tesla_fleet_api.exceptions import BluetoothTimeout
 from tesla_fleet_api.router import (
     CHARGE_ON_SOLAR,
     ChargeOnSolar,
+    VehicleRead,
     VehicleRouter,
 )
 from tesla_fleet_api.tesla.vehicle.bluetooth import VehicleBluetooth
@@ -281,6 +286,8 @@ class ReadsNeverReachASleepingOrAbsentCar(VehicleRouterQueueTestCase):
         router, car, values = self.make_router(health=False)
         router.set_awake(True)
         await self.settle(router)
+        router.request_reads()
+        await self.settle(router)
 
         self.assertEqual(car.sent(), [])
         self.assertEqual(values, [])
@@ -289,6 +296,8 @@ class ReadsNeverReachASleepingOrAbsentCar(VehicleRouterQueueTestCase):
         router, car, values = self.make_router()
         car.sleep_status = ASLEEP
         router.set_awake(True)
+        await self.settle(router)
+        router.request_reads()
         await self.settle(router)
 
         self.assertEqual(car.sent(), [STATUS])
@@ -377,26 +386,128 @@ class ReadsWaitForInfotainmentToBoot(VehicleRouterQueueTestCase):
             await asyncio.sleep(0)
 
 
-class ReadsRunOncePerWake(VehicleRouterQueueTestCase):
-    async def test_sleep_status_broadcasts_start_one_read_per_wake(self) -> None:
+async def read_sleep_status(vehicle: Any) -> int | None:
+    status = await vehicle.vehicle_state()
+    return status.vehicleSleepStatus if isinstance(status, VehicleStatus) else None
+
+
+SLEEP_STATUS: VehicleRead[int] = VehicleRead("sleep_status", read_sleep_status)
+
+
+class CoordinatorsRefreshReads(VehicleRouterQueueTestCase):
+    async def test_each_request_while_awake_reads_again(self) -> None:
+        router, car, values = self.make_router()
+        router.set_awake(True)
+        await self.settle(router)
+        router.request_reads()
+        await self.settle(router)
+        router.request_reads(CHARGE_ON_SOLAR)
+        await self.settle(router)
+
+        self.assertEqual(car.sent(), [STATUS, HANDSHAKE, SOLAR] * 3)
+        self.assertEqual(
+            values, [ChargeOnSolar(enabled=True, lower_charge_limit=50.0)] * 3
+        )
+
+    async def test_refresh_waits_behind_commands(self) -> None:
+        router, car, values = self.make_router()
+        router.set_awake(True)
+        await self.settle(router)
+        release_flash = car.hold(FLASH)
+        flash = asyncio.create_task(router.flash_lights())
+        await asyncio.wait_for(car.started[FLASH].wait(), 1)
+
+        router.request_reads()
+        await asyncio.sleep(0)
+        honk = asyncio.create_task(router.honk_horn())
+        await asyncio.sleep(0)
+        release_flash.set()
+        await asyncio.wait_for(asyncio.gather(flash, honk), 1)
+        await self.settle(router)
+
+        self.assertEqual(
+            car.sent(),
+            [STATUS, HANDSHAKE, SOLAR, FLASH, HONK, STATUS, HANDSHAKE, SOLAR],
+        )
+        self.assert_no_overlap(car)
+        self.assertEqual(len(values), 2)
+
+    async def test_command_during_a_refresh_read_runs_after_it(self) -> None:
+        router, car, values = self.make_router()
+        router.set_awake(True)
+        await self.settle(router)
+        release_read = car.hold(SOLAR)
+        router.request_reads()
+        await asyncio.wait_for(car.started[SOLAR].wait(), 1)
+
+        command = asyncio.create_task(router.flash_lights())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        self.assertNotIn(FLASH, car.sent())
+
+        release_read.set()
+        await asyncio.wait_for(command, 1)
+        await self.settle(router)
+
+        self.assertEqual(
+            car.sent(), [STATUS, HANDSHAKE, SOLAR, STATUS, HANDSHAKE, SOLAR, FLASH]
+        )
+        self.assert_no_overlap(car)
+        self.assertEqual(len(values), 2)
+
+    async def test_request_names_only_the_reads_to_run(self) -> None:
+        router, car, values = self.make_router()
+        statuses: list[int] = []
+        router.register_read(SLEEP_STATUS, statuses.append)
+        router.set_awake(True)
+        await self.settle(router)
+        self.assertEqual(
+            car.sent(), [STATUS, HANDSHAKE, SOLAR, STATUS, HANDSHAKE, STATUS]
+        )
+
+        router.request_reads(CHARGE_ON_SOLAR)
+        await self.settle(router)
+
+        self.assertEqual(car.sent()[6:], [STATUS, HANDSHAKE, SOLAR])
+        self.assertEqual(len(values), 2)
+        self.assertEqual(statuses, [AWAKE])
+
+    async def test_unregistered_read_type_is_ignored(self) -> None:
+        router, car, values = self.make_router()
+        router.set_awake(True)
+        await self.settle(router)
+        lookalike = VehicleRead("charge_on_solar", read_sleep_status)
+
+        router.request_reads(lookalike)
+        await self.settle(router)
+
+        self.assertEqual(car.sent(), [STATUS, HANDSHAKE, SOLAR])
+        self.assertEqual(len(values), 1)
+
+    async def test_repeat_awake_broadcast_is_not_a_new_wake(self) -> None:
         router, car, values = self.make_router()
         vehicle = router.primary
 
         vehicle._on_message(status_broadcast(AWAKE))  # pyright: ignore[reportPrivateUsage]
         await self.settle(router)
         vehicle._on_message(status_broadcast(AWAKE))  # pyright: ignore[reportPrivateUsage]
-        router.request_reads()
         await self.settle(router)
         self.assertEqual(car.sent(), [STATUS, HANDSHAKE, SOLAR])
 
         vehicle._on_message(status_broadcast(ASLEEP))  # pyright: ignore[reportPrivateUsage]
+        router.request_reads()
+        await self.settle(router)
+        self.assertEqual(car.sent(), [STATUS, HANDSHAKE, SOLAR])
+
         vehicle._on_message(status_broadcast(AWAKE))  # pyright: ignore[reportPrivateUsage]
         await self.settle(router)
 
         self.assertEqual(car.sent(), [STATUS, HANDSHAKE, SOLAR] * 2)
         self.assertEqual(len(values), 2)
 
-    async def test_request_reads_during_a_read_does_not_repeat_it(self) -> None:
+
+class RefreshRequestsDoNotPileUp(VehicleRouterQueueTestCase):
+    async def test_request_during_a_read_is_answered_by_it(self) -> None:
         router, car, values = self.make_router()
         release_read = car.hold(SOLAR)
         router.set_awake(True)
@@ -412,7 +523,23 @@ class ReadsRunOncePerWake(VehicleRouterQueueTestCase):
         self.assertEqual(len(values), 1)
         self.assertEqual(len(later), 1)
 
-    async def test_request_reads_retries_a_read_that_failed_this_wake(self) -> None:
+    async def test_requests_while_a_read_waits_queue_it_once(self) -> None:
+        router, car, values = self.make_router()
+        release_flash = car.hold(FLASH)
+        flash = asyncio.create_task(router.flash_lights())
+        await asyncio.wait_for(car.started[FLASH].wait(), 1)
+
+        router.set_awake(True)
+        router.request_reads()
+        router.request_reads(CHARGE_ON_SOLAR)
+        release_flash.set()
+        await asyncio.wait_for(flash, 1)
+        await self.settle(router)
+
+        self.assertEqual(car.sent(), [FLASH, STATUS, HANDSHAKE, SOLAR])
+        self.assertEqual(len(values), 1)
+
+    async def test_request_reads_retries_a_read_that_failed(self) -> None:
         router, car, values = self.make_router()
         car.solar_reply = BluetoothTimeout()
         router.set_awake(True)
