@@ -390,11 +390,13 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_get_nearby_charging_sites_with_params(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.get_nearby_charging_sites(count=5, radius=25, detail=True)
+        await vehicle.get_nearby_charging_sites(
+            count=5, radius=25, include_metadata=True
+        )
         request.assert_awaited_once_with(
             Method.POST,
             f"api/1/vehicles/{VIN}/custom_command/get_nearby_charging_sites",
-            json={"count": 5, "radius": 25, "detail": True},
+            json={"count": 5, "radius": 25, "include_metadata": True},
         )
 
     async def test_get_rate_tariff(self) -> None:
