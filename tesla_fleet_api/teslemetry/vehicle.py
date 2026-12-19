@@ -23,6 +23,11 @@ from tesla_fleet_api.teslemetry.const import SnapshotTopic
 if TYPE_CHECKING:
     from tesla_fleet_api.teslemetry.teslemetry import Teslemetry
 
+# Teslemetry's custom_command routes take these enum strings, in the order of
+# the protobuf values the BLE ``Commands`` methods send for the same int.
+_OUTLET_REQUESTS = {0: "off", 1: "cabin_and_bed", 2: "cabin"}
+_POWER_FEED_REQUESTS = {0: "off", 1: "feed_1", 2: "feed_2", 3: "feed_1_and_feed_2"}
+
 
 class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
     """Teslemetry specific API vehicle."""
@@ -322,10 +327,11 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
             f"api/1/vehicles/{self.vin}/custom_command/charge_on_solar",
         )
 
-    # Below: custom_command routes with no public OpenAPI schema. Body key
-    # names are inferred from tesla-protocol field names and the confirmed
-    # set_keep_accessory_power_mode {on: bool} shape, not independently
-    # verified against Tesla/Teslemetry documentation.
+    # Below: custom_command routes. set_outlets, set_power_feed,
+    # set_trailer_light_test and the two set_powershare_* bodies follow
+    # Teslemetry's openapi.yaml. The other body key names are inferred from
+    # tesla-protocol field names and the confirmed
+    # set_keep_accessory_power_mode {on: bool} shape.
 
     async def set_front_zone_lights(self, level: int) -> dict[str, Any]:
         """Sets front zone light level (0=off, 1=low, 2=med, 3=high).
@@ -356,7 +362,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_outlets",
-            json={"request": request},
+            json={"outlet_request": _OUTLET_REQUESTS[request]},
         )
 
     async def set_outlet_soc_limit(self, percent: int) -> dict[str, Any]:
@@ -372,7 +378,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_power_feed",
-            json={"request": request},
+            json={"power_feed_request": _POWER_FEED_REQUESTS[request]},
         )
 
     async def set_power_feed_soc_limit(self, percent: int) -> dict[str, Any]:
@@ -412,7 +418,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_trailer_light_test",
-            json={"on": on},
+            json={"start": on},
         )
 
     async def set_truck_bed_light_auto(self, on: bool) -> dict[str, Any]:
@@ -436,7 +442,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_powershare_feature",
-            json={"on": on},
+            json={"request": "on" if on else "off"},
         )
 
     async def set_powershare_request(self, on: bool) -> dict[str, Any]:
@@ -444,7 +450,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_powershare_request",
-            json={"on": on},
+            json={"request": "on" if on else "off"},
         )
 
     async def set_powershare_discharge_limit(self, percent: int) -> dict[str, Any]:
