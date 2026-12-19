@@ -8,6 +8,11 @@ from tesla_fleet_api.router.base import (
     is_failover_safe,
 )
 from tesla_fleet_api.router.vehicle import VehicleRouter
+from tesla_fleet_api.tesla.vehicle.reads import (
+    CHARGE_ON_SOLAR,
+    ChargeOnSolar,
+    VehicleRead,
+)
 from tesla_fleet_api.router.energysite import (
     EnergySiteRouter,
     LOCAL_LIVE_STATUS_KEYS,
@@ -20,6 +25,9 @@ from tesla_fleet_api.router.energysite import (
 __all__ = [
     "Router",
     "VehicleRouter",
+    "VehicleRead",
+    "ChargeOnSolar",
+    "CHARGE_ON_SOLAR",
     "EnergySiteRouter",
     "HealthCheck",
     "ResultHandler",
