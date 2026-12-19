@@ -715,7 +715,7 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
     async def share_invites_redeem(self, code: str) -> dict[str, Any]:
         """Redeems a share invite."""
         return await self._request(
-            Method.POST, "api/1/invitations/redeem", {code: code}
+            Method.POST, "api/1/invitations/redeem", json={"code": code}
         )
 
     async def share_invites_revoke(self, id: str) -> dict[str, Any]:
