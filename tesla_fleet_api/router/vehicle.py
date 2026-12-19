@@ -309,6 +309,14 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
                 != VehicleSleepStatus_E.VEHICLE_SLEEP_STATUS_AWAKE
             ):
                 LOGGER.debug("read=%s result=skipped reason=status_not_awake", name)
+                if (
+                    isinstance(status, VehicleStatus)
+                    and status.vehicleSleepStatus
+                    == VehicleSleepStatus_E.VEHICLE_SLEEP_STATUS_ASLEEP
+                ):
+                    # Without this the car's next wake would not register as a
+                    # change, and no read would run for it.
+                    self.set_awake(False)
                 return
             await primary.handshakeInfotainment()
             value = await registration.read_type.read(primary)

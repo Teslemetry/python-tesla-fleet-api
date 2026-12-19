@@ -761,6 +761,11 @@ async with router.turn():
     await router.flash_lights()  # routed calls inside the turn run at once
 ```
 
+Only calls made by the task that holds the turn run at once. A routed call from
+another task, such as one started with `asyncio.gather` or `create_task` inside
+the block, waits for the turn to end, so awaiting it inside the block never
+finishes.
+
 ### Registered reads
 
 A read type is a `VehicleRead`: a `name` and an async `read(vehicle)` that

@@ -282,6 +282,20 @@ class ReadsNeverReachASleepingOrAbsentCar(VehicleRouterQueueTestCase):
 
         self.assertEqual(car.sent(), [STATUS])
         self.assertEqual(values, [])
+        self.assertFalse(router.awake)
+
+    async def test_wake_after_status_asleep_runs_the_read(self) -> None:
+        router, car, values = self.make_router()
+        car.sleep_status = ASLEEP
+        router.set_awake(True)
+        await self.settle(router)
+
+        car.sleep_status = AWAKE
+        router.set_awake(True)
+        await self.settle(router)
+
+        self.assertEqual(car.sent(), [STATUS, STATUS, HANDSHAKE, SOLAR])
+        self.assertEqual(len(values), 1)
 
 
 class FailedRepliesCallNothing(VehicleRouterQueueTestCase):
