@@ -754,8 +754,10 @@ router takes one turn, so only one runs at a time:
 - A running read always finishes. The router never cancels, preempts or adds
   a timeout to it: a read cancelled mid-message would leave its late reply in
   the domain queue, where the next infotainment command would take it and fail
-  to decrypt. A command that arrives during a read waits for it, about a second
-  on a connected link and up to the connection retry budget when the link fails.
+  to decrypt. A command that arrives during a read waits for it: about a second
+  on a connected link, up to 20 seconds while a freshly woken car's
+  infotainment boots (see the read checks below), and up to the connection
+  retry budget when the link fails.
 
 Use one router per car: two routers over the same `VehicleBluetooth` have two
 queues. Code that uses the primary directly (for example `router.primary.connect()`)
