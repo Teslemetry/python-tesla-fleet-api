@@ -62,8 +62,12 @@ def test_vehicle_listeners_unsubscribe_and_isolation() -> None:
     def boom(_value: Any) -> None:
         raise RuntimeError("listener bug")
 
+    def package_boom(_value: Any) -> None:
+        raise InvalidToken()
+
     unsub_batch = vehicle.listen(batches.append)
     unsub_boom = vehicle.listen_field("Soc", boom)
+    unsub_pkg_boom = vehicle.listen_field("Soc", package_boom)
     unsub_soc = vehicle.listen_field("Soc", soc_values.append)
 
     vehicle.handle_message(
@@ -83,6 +87,7 @@ def test_vehicle_listeners_unsubscribe_and_isolation() -> None:
 
     unsub_batch()
     unsub_boom()
+    unsub_pkg_boom()
     unsub_soc()
 
     vehicle.ingest({"Soc": 81.0})
@@ -245,6 +250,108 @@ def test_websocket_stream_auth_error_stops_retrying(
                 assert isinstance(auth_errors[0], expected_type)
                 assert vehicle.connected is False
                 assert vehicle.running is False
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(_run())
+
+
+def test_websocket_stream_malformed_values_do_not_stop_stream() -> None:
+    """Malformed numeric values are skipped and later valid frames still arrive."""
+
+    async def _run() -> None:
+        got_valid = asyncio.Event()
+
+        async def ws_handler(request: web.Request) -> web.WebSocketResponse:
+            ws = web.WebSocketResponse()
+            await ws.prepare(request)
+            await ws.send_str(
+                json.dumps(
+                    {
+                        "data": [
+                            {"key": "Soc", "value": {"doubleValue": None}},
+                            {"key": "Odometer", "value": {"intValue": "not-an-int"}},
+                            {"key": "Locked", "value": {"booleanValue": True}},
+                        ]
+                    }
+                )
+            )
+            await ws.send_str(
+                json.dumps(
+                    {
+                        "data": [
+                            {"key": "Soc", "value": {"doubleValue": 82.0}},
+                        ]
+                    }
+                )
+            )
+            await asyncio.sleep(5)
+            return ws
+
+        runner, server_url = await _start_ws_server(ws_handler)
+        try:
+            async with aiohttp.ClientSession() as session:
+                stream = TessieStream(session, "tok", server=server_url)
+                vehicle = stream.get_vehicle("5YJ3E1EA7PF612648")
+                soc_values: list[float] = []
+                locked_values: list[bool] = []
+
+                def _on_soc(val: float) -> None:
+                    soc_values.append(val)
+                    got_valid.set()
+
+                vehicle.listen_field("Soc", _on_soc)
+                vehicle.listen_field("Locked", locked_values.append)
+
+                async with stream:
+                    await asyncio.wait_for(got_valid.wait(), timeout=3.0)
+
+                assert locked_values == [True]
+                assert soc_values == [82.0]
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(_run())
+
+
+def test_websocket_stream_backoff_grows_on_short_lived_connections() -> None:
+    """Repeated immediate disconnects grow retry backoff instead of resetting."""
+
+    async def _run() -> None:
+        connect_times: list[float] = []
+        third_connected = asyncio.Event()
+
+        async def ws_handler(request: web.Request) -> web.WebSocketResponse:
+            connect_times.append(asyncio.get_running_loop().time())
+            ws = web.WebSocketResponse()
+            await ws.prepare(request)
+            if len(connect_times) >= 3:
+                third_connected.set()
+                await asyncio.sleep(5)
+            else:
+                await ws.close()
+            return ws
+
+        runner, server_url = await _start_ws_server(ws_handler)
+        try:
+            async with aiohttp.ClientSession() as session:
+                stream = TessieStream(
+                    session,
+                    "tok",
+                    server=server_url,
+                    initial_backoff=0.1,
+                    max_backoff=1.0,
+                    backoff_reset_delay=10.0,
+                )
+                stream.get_vehicle("5YJ3E1EA7PF612648")
+
+                async with stream:
+                    await asyncio.wait_for(third_connected.wait(), timeout=3.0)
+
+                assert len(connect_times) >= 3
+                first_gap = connect_times[1] - connect_times[0]
+                second_gap = connect_times[2] - connect_times[1]
+                assert second_gap > first_gap * 1.4
         finally:
             await runner.cleanup()
 

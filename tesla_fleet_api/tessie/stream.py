@@ -24,7 +24,7 @@ def _dispatch[T](callback: Callable[[T], None], value: T) -> None:
         callback(value)
     except _FATAL_CALLBACK_ERRORS:
         raise
-    except Exception:  # noqa: BLE001
+    except (Exception, TeslaFleetError):  # noqa: BLE001
         LOGGER.exception("Tessie stream listener callback failed")
 
 
@@ -70,7 +70,17 @@ def decode_telemetry_data(items: Any) -> dict[str, Any]:
             continue
         raw_value = item_map.get("value")
         if isinstance(raw_value, Mapping):
-            decoded[key] = decode_telemetry_value(cast(Mapping[str, Any], raw_value))
+            try:
+                decoded[key] = decode_telemetry_value(
+                    cast(Mapping[str, Any], raw_value)
+                )
+            except (TypeError, ValueError):
+                LOGGER.debug(
+                    "Ignoring malformed Tessie telemetry value for %s: %r",
+                    key,
+                    raw_value,
+                )
+                continue
         else:
             decoded[key] = raw_value
     return decoded
@@ -264,6 +274,7 @@ class TessieStreamVehicle:
         backoff = self._stream.initial_backoff
 
         while not self._stopped:
+            connected_at: float | None = None
             try:
                 async with self._stream.session.ws_connect(
                     url,
@@ -271,7 +282,7 @@ class TessieStreamVehicle:
                     heartbeat=self._stream.heartbeat,
                 ) as ws:
                     self._ws = ws
-                    backoff = self._stream.initial_backoff
+                    connected_at = asyncio.get_running_loop().time()
                     self._set_connected(True)
                     LOGGER.debug("Connected to Tessie stream for %s", self.vin)
 
@@ -332,6 +343,12 @@ class TessieStreamVehicle:
                     backoff,
                 )
             finally:
+                if (
+                    connected_at is not None
+                    and asyncio.get_running_loop().time() - connected_at
+                    >= self._stream.backoff_reset_delay
+                ):
+                    backoff = self._stream.initial_backoff
                 self._ws = None
                 self._set_connected(False)
 
@@ -353,6 +370,7 @@ class TessieStream:
         heartbeat: float = 30.0,
         initial_backoff: float = 1.0,
         max_backoff: float = 60.0,
+        backoff_reset_delay: float = 10.0,
         on_auth_error: Callable[[TeslaFleetError], None] | None = None,
     ) -> None:
         self.session = session
@@ -361,6 +379,7 @@ class TessieStream:
         self.heartbeat = heartbeat
         self.initial_backoff = initial_backoff
         self.max_backoff = max_backoff
+        self.backoff_reset_delay = backoff_reset_delay
         self.on_auth_error = on_auth_error
         self.vehicles: dict[str, TessieStreamVehicle] = {}
 
