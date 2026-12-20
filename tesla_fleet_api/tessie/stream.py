@@ -85,15 +85,14 @@ def decode_telemetry_data(items: Any) -> dict[str, Any]:
             continue
         raw_value = item_map.get("value")
         if isinstance(raw_value, Mapping):
+            raw_map = cast(Mapping[str, Any], raw_value)
             try:
-                decoded[key] = decode_telemetry_value(
-                    cast(Mapping[str, Any], raw_value)
-                )
+                decoded[key] = decode_telemetry_value(raw_map)
             except (TypeError, ValueError):
                 LOGGER.debug(
                     "Ignoring malformed Tessie telemetry value for %s: %r",
                     key,
-                    raw_value,
+                    raw_map,
                 )
                 continue
         else:
