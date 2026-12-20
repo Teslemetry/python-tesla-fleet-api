@@ -27,6 +27,44 @@ if TYPE_CHECKING:
 # the protobuf values the BLE ``Commands`` methods send for the same int.
 _OUTLET_REQUESTS = {0: "off", 1: "cabin_and_bed", 2: "cabin"}
 _POWER_FEED_REQUESTS = {0: "off", 1: "feed_1", 2: "feed_2", 3: "feed_1_and_feed_2"}
+_ZONE_LIGHT_LEVELS = {0: "off", 1: "low", 2: "med", 3: "high"}
+# The protobuf's 0 is SUSPENSION_LEVEL_INVALID, which the route does not take.
+_SUSPENSION_LEVELS = {
+    1: "entry",
+    2: "low",
+    3: "medium",
+    4: "high",
+    5: "very_high",
+    6: "extract",
+}
+_TEMPERATURE_UNITS: dict[int, str] = {
+    TemperatureUnit.FAHRENHEIT: "fahrenheit",
+    TemperatureUnit.CELSIUS: "celsius",
+}
+_DISTANCE_UNITS: dict[int, str] = {
+    DistanceUnit.MILES: "miles",
+    DistanceUnit.KILOMETERS: "kilometers",
+}
+_TIME_DISPLAY_FORMATS: dict[int, str] = {
+    TimeDisplayFormat.HOUR_12: "12",
+    TimeDisplayFormat.HOUR_24: "24",
+}
+_TIRE_PRESSURE_UNITS: dict[int, str] = {
+    TirePressureUnit.PSI: "psi",
+    TirePressureUnit.BAR: "bar",
+}
+_ENERGY_DISPLAY_FORMATS: dict[int, str] = {
+    EnergyDisplayFormat.PERCENTAGE: "percentage",
+    EnergyDisplayFormat.DISTANCE: "distance",
+}
+# ParentalControlsSetting_E numbers from 0; the route takes only these four.
+_PARENTAL_CONTROLS_SETTINGS = {
+    0: "speed_limit",
+    1: "acceleration",
+    2: "safety_features",
+    3: "curfew",
+}
+_NAV_TRIP_ORDERS = {0: "replace", 1: "prepend", 2: "append"}
 
 
 class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
@@ -341,7 +379,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/front_zone_light",
-            json={"level": level},
+            json={"level": _ZONE_LIGHT_LEVELS[level]},
         )
 
     async def set_rear_zone_lights(self, level: int) -> dict[str, Any]:
@@ -353,7 +391,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/rear_zone_light",
-            json={"level": level},
+            json={"level": _ZONE_LIGHT_LEVELS[level]},
         )
 
     async def set_outlets(self, request: int) -> dict[str, Any]:
@@ -485,7 +523,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_suspension_level",
-            json={"level": level},
+            json={"level": _SUSPENSION_LEVELS[level]},
         )
 
     async def set_low_power_mode(self, on: bool) -> dict[str, Any]:
@@ -528,7 +566,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_temperature_unit",
-            json={"unit": unit},
+            json={"unit": _TEMPERATURE_UNITS[unit]},
         )
 
     async def set_distance_unit(self, unit: DistanceUnit | int) -> dict[str, Any]:
@@ -536,7 +574,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_distance_unit",
-            json={"unit": unit},
+            json={"unit": _DISTANCE_UNITS[unit]},
         )
 
     async def set_time_display_format(
@@ -546,7 +584,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_time_display_format",
-            json={"format": format},
+            json={"format": _TIME_DISPLAY_FORMATS[format]},
         )
 
     async def set_tire_pressure_unit(
@@ -556,7 +594,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_tire_pressure_unit",
-            json={"unit": unit},
+            json={"unit": _TIRE_PRESSURE_UNITS[unit]},
         )
 
     async def set_energy_display_format(
@@ -566,7 +604,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/set_energy_display_format",
-            json={"format": format},
+            json={"format": _ENERGY_DISPLAY_FORMATS[format]},
         )
 
     async def parental_controls(self, activate: bool, pin: str) -> dict[str, Any]:
@@ -595,11 +633,11 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
     async def parental_controls_enable_setting(
         self, setting: int, enable: bool
     ) -> dict[str, Any]:
-        """Enables or disables a parental controls setting (1=speed_limit, 2=acceleration, 3=safety_features, 4=curfew)."""
+        """Enables or disables a parental controls setting (0=speed_limit, 1=acceleration, 2=safety_features, 3=curfew)."""
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/parental_controls_enable_setting",
-            json={"setting": setting, "enable": enable},
+            json={"setting": _PARENTAL_CONTROLS_SETTINGS[setting], "enable": enable},
         )
 
     async def parental_controls_set_speed_limit(
@@ -630,7 +668,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
                 "lat": lat,
                 "lon": lon,
                 "destination": destination,
-                "order": order,
+                "order": _NAV_TRIP_ORDERS[order],
             },
         )
 

@@ -1,14 +1,17 @@
 """Every ``TeslemetryVehicle`` ``custom_command`` body matches Teslemetry's schema.
 
 Six of these bodies shipped with keys guessed before Teslemetry published its
-openapi.yaml; the routes reject unknown keys with a 400, so each of those
-commands failed for every caller. This test checks each body the library
-sends against the route's request schema, pinned in
+openapi.yaml, and ten sent the protobuf int where the route takes an enum
+string. The routes validate bodies strictly, with no type coercion, so each of
+those commands got a 400 for every caller. This test checks each body the
+library sends against the route's request schema, pinned in
 ``tests/fixtures/teslemetry_custom_command_schemas.json`` (regenerate it with
 ``teslemetry_custom_command_schemas_gen.py`` beside it).
 
-Only key names are checked: a key the schema does not list, or a required key
-the body leaves out. Value types and enum members are not.
+It checks key names (a key the schema does not list, or a required key the
+body leaves out), each value's JSON type and, where the schema lists them, that
+the value is one of its enum members. Bounds such as ``minimum`` are not
+checked.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from __future__ import annotations
 import inspect
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock
 
@@ -139,6 +142,15 @@ CALLS: dict[str, list[Call]] = {
 }
 
 
+# A bool is an int in Python but never a JSON number.
+_JSON_TYPES: dict[str, Callable[[Any], bool]] = {
+    "string": lambda v: isinstance(v, str),
+    "boolean": lambda v: isinstance(v, bool),
+    "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+}
+
+
 def _custom_command_methods() -> set[str]:
     """Methods defined on ``TeslemetryVehicle`` that call a custom_command route."""
     return {
@@ -186,3 +198,13 @@ class CustomCommandSchemaTests(IsolatedAsyncioTestCase):
                     self.assertEqual(
                         required - set(body), set(), f"keys {route} requires"
                     )
+                    for key, value in body.items():
+                        prop = spec["schema"]["properties"][key]
+                        self.assertTrue(
+                            _JSON_TYPES[prop["type"]](value),
+                            f"{route} {key}={value!r} is not a JSON {prop['type']}",
+                        )
+                        if "enum" in prop:
+                            self.assertIn(
+                                value, prop["enum"], f"{route} {key} enum member"
+                            )

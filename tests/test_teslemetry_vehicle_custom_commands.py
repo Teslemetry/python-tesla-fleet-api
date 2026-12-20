@@ -43,21 +43,37 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_set_front_zone_lights(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_front_zone_lights(2)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/front_zone_light",
-            json={"level": 2},
-        )
+        for value, sent in (
+            (0, "off"),
+            (1, "low"),
+            (2, "med"),
+            (3, "high"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.set_front_zone_lights(value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/front_zone_light",
+                    json={"level": sent},
+                )
 
     async def test_set_rear_zone_lights(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_rear_zone_lights(1)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/rear_zone_light",
-            json={"level": 1},
-        )
+        for value, sent in (
+            (0, "off"),
+            (1, "low"),
+            (2, "med"),
+            (3, "high"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.set_rear_zone_lights(value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/rear_zone_light",
+                    json={"level": sent},
+                )
 
     async def test_set_outlets(self) -> None:
         vehicle, request = _make_vehicle()
@@ -217,12 +233,22 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_set_suspension_level(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_suspension_level(4)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_suspension_level",
-            json={"level": 4},
-        )
+        for value, sent in (
+            (1, "entry"),
+            (2, "low"),
+            (3, "medium"),
+            (4, "high"),
+            (5, "very_high"),
+            (6, "extract"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.set_suspension_level(value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_suspension_level",
+                    json={"level": sent},
+                )
 
     async def test_set_low_power_mode(self) -> None:
         vehicle, request = _make_vehicle()
@@ -260,48 +286,78 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_set_temperature_unit(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_temperature_unit(TemperatureUnit.CELSIUS)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_temperature_unit",
-            json={"unit": TemperatureUnit.CELSIUS},
-        )
+        for value, sent in (
+            (TemperatureUnit.FAHRENHEIT, "fahrenheit"),
+            (TemperatureUnit.CELSIUS, "celsius"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.set_temperature_unit(value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_temperature_unit",
+                    json={"unit": sent},
+                )
 
     async def test_set_distance_unit(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_distance_unit(DistanceUnit.KILOMETERS)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_distance_unit",
-            json={"unit": DistanceUnit.KILOMETERS},
-        )
+        for value, sent in (
+            (DistanceUnit.MILES, "miles"),
+            (DistanceUnit.KILOMETERS, "kilometers"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.set_distance_unit(value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_distance_unit",
+                    json={"unit": sent},
+                )
 
     async def test_set_time_display_format(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_time_display_format(TimeDisplayFormat.HOUR_24)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_time_display_format",
-            json={"format": TimeDisplayFormat.HOUR_24},
-        )
+        for value, sent in (
+            (TimeDisplayFormat.HOUR_12, "12"),
+            (TimeDisplayFormat.HOUR_24, "24"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.set_time_display_format(value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_time_display_format",
+                    json={"format": sent},
+                )
 
     async def test_set_tire_pressure_unit(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_tire_pressure_unit(TirePressureUnit.BAR)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_tire_pressure_unit",
-            json={"unit": TirePressureUnit.BAR},
-        )
+        for value, sent in (
+            (TirePressureUnit.PSI, "psi"),
+            (TirePressureUnit.BAR, "bar"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.set_tire_pressure_unit(value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_tire_pressure_unit",
+                    json={"unit": sent},
+                )
 
     async def test_set_energy_display_format(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.set_energy_display_format(EnergyDisplayFormat.DISTANCE)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/set_energy_display_format",
-            json={"format": EnergyDisplayFormat.DISTANCE},
-        )
+        for value, sent in (
+            (EnergyDisplayFormat.PERCENTAGE, "percentage"),
+            (EnergyDisplayFormat.DISTANCE, "distance"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.set_energy_display_format(value)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/set_energy_display_format",
+                    json={"format": sent},
+                )
 
     async def test_parental_controls(self) -> None:
         vehicle, request = _make_vehicle()
@@ -331,12 +387,20 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_parental_controls_enable_setting(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.parental_controls_enable_setting(1, True)
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/parental_controls_enable_setting",
-            json={"setting": 1, "enable": True},
-        )
+        for value, sent in (
+            (0, "speed_limit"),
+            (1, "acceleration"),
+            (2, "safety_features"),
+            (3, "curfew"),
+        ):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.parental_controls_enable_setting(value, True)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/parental_controls_enable_setting",
+                    json={"setting": sent, "enable": True},
+                )
 
     async def test_parental_controls_set_speed_limit(self) -> None:
         vehicle, request = _make_vehicle()
@@ -349,19 +413,22 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_navigation_gps_destination_request(self) -> None:
         vehicle, request = _make_vehicle()
-        await vehicle.navigation_gps_destination_request(
-            37.3230, -122.0322, "Tesla HQ", 1
-        )
-        request.assert_awaited_once_with(
-            Method.POST,
-            f"api/1/vehicles/{VIN}/custom_command/navigation_gps_destination",
-            json={
-                "lat": 37.3230,
-                "lon": -122.0322,
-                "destination": "Tesla HQ",
-                "order": 1,
-            },
-        )
+        for value, sent in ((0, "replace"), (1, "prepend"), (2, "append")):
+            with self.subTest(value=value):
+                request.reset_mock()
+                await vehicle.navigation_gps_destination_request(
+                    37.3230, -122.0322, "Tesla HQ", value
+                )
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{VIN}/custom_command/navigation_gps_destination",
+                    json={
+                        "lat": 37.3230,
+                        "lon": -122.0322,
+                        "destination": "Tesla HQ",
+                        "order": sent,
+                    },
+                )
 
     async def test_auto_secure_vehicle(self) -> None:
         vehicle, request = _make_vehicle()
