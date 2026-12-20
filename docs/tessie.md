@@ -480,3 +480,47 @@ async def main():
 
 asyncio.run(main())
 ```
+
+## Streaming
+
+`TessieStream` connects to Tessie's Fleet Telemetry WebSocket endpoint
+(`wss://streaming.tessie.com/<VIN>`) using `Authorization: Bearer <token>` and
+dispatches decoded telemetry updates to per-vehicle listeners.
+
+```python
+import asyncio
+import aiohttp
+from tesla_fleet_api.tessie import TessieStream
+
+
+async def main():
+    async with aiohttp.ClientSession() as session:
+        stream = TessieStream(
+            session=session,
+            access_token="<access_token>",
+            on_auth_error=lambda err: print("Stream rejected:", err),
+        )
+        vehicle = stream.get_vehicle("<vin>")
+
+        vehicle.listen_field("Soc", lambda value: print("SoC:", value))
+        vehicle.listen(
+            lambda data, metadata: print("Batch:", data, "Meta:", metadata)
+        )
+        vehicle.listen_connectivity(lambda event: print("Connectivity:", event))
+
+        async with stream:
+            await asyncio.sleep(60)
+
+
+asyncio.run(main())
+```
+
+Values arrive as Tesla sends them. Vehicles on older telemetry configs send
+numbers as `stringValue` (for example, `"Soc": {"stringValue": "54.987"}`), so
+`listen_field` callbacks may receive strings rather than floats.
+
+Each `listen` callback receives `(data, metadata)` where `metadata` carries
+frame-level fields such as `createdAt`, `isResend`, and `vin` when present.
+Terminal rejections (WebSocket close code `1008` for invalid tokens or unknown
+VINs, as well as HTTP `401`/`403`/`404`) stop the reconnect loop and invoke
+`on_auth_error` with `InvalidToken`, `Forbidden`, or `NotFound`.

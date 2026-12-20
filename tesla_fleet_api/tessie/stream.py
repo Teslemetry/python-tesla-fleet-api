@@ -11,21 +11,36 @@ from typing import Any, Self, cast
 import aiohttp
 
 from tesla_fleet_api.const import LOGGER
-from tesla_fleet_api.exceptions import Forbidden, InvalidToken, TeslaFleetError
+from tesla_fleet_api.exceptions import (
+    Forbidden,
+    InvalidToken,
+    NotFound,
+    TeslaFleetError,
+)
 
 STREAM_SERVER = "wss://streaming.tessie.com"
 
 Unsubscribe = Callable[[], None]
 _FATAL_CALLBACK_ERRORS = (KeyboardInterrupt, SystemExit)
+_METADATA_KEYS = ("createdAt", "isResend", "vin")
 
 
-def _dispatch[T](callback: Callable[[T], None], value: T) -> None:
+def _dispatch(callback: Callable[..., None], *args: Any) -> None:
     try:
-        callback(value)
+        callback(*args)
     except _FATAL_CALLBACK_ERRORS:
         raise
     except (Exception, TeslaFleetError):  # noqa: BLE001
         LOGGER.exception("Tessie stream listener callback failed")
+
+
+def _terminal_close_error(reason: str) -> TeslaFleetError:
+    lowered = reason.lower()
+    if "vin" in lowered:
+        return NotFound(data=reason or None)
+    if "token" in lowered or "auth" in lowered:
+        return InvalidToken(data=reason or None)
+    return Forbidden(data=reason or None)
 
 
 def decode_telemetry_value(raw: Mapping[str, Any]) -> Any:
@@ -93,12 +108,15 @@ class TessieStreamVehicle:
         self._stream = stream
         self.vin = vin
         self.values: dict[str, Any] = {}
+        self.last_metadata: dict[str, Any] | None = None
         self._connected = False
         self._task: asyncio.Task[None] | None = None
         self._ws: aiohttp.ClientWebSocketResponse | None = None
         self._stopped = False
 
-        self._data_listeners: list[Callable[[dict[str, Any]], None]] = []
+        self._data_listeners: list[
+            Callable[[dict[str, Any], dict[str, Any] | None], None]
+        ] = []
         self._field_listeners: dict[str, list[Callable[[Any], None]]] = {}
         self._connectivity_listeners: list[Callable[[dict[str, Any]], None]] = []
         self._alert_listeners: list[Callable[[list[dict[str, Any]]], None]] = []
@@ -115,8 +133,10 @@ class TessieStreamVehicle:
         """Return whether the background receive task is running."""
         return self._task is not None and not self._task.done()
 
-    def listen(self, callback: Callable[[dict[str, Any]], None]) -> Unsubscribe:
-        """Listen for every decoded telemetry data batch."""
+    def listen(
+        self, callback: Callable[[dict[str, Any], dict[str, Any] | None], None]
+    ) -> Unsubscribe:
+        """Listen for every decoded telemetry data batch and frame metadata."""
         self._data_listeners.append(callback)
 
         def _unsub() -> None:
@@ -191,18 +211,19 @@ class TessieStreamVehicle:
         metadata: Mapping[str, Any] | None = None,
     ) -> Mapping[str, Any]:
         """Inject decoded field values directly into listeners."""
-        _ = metadata
         if not data:
             return {}
         payload = dict(data)
+        meta = dict(metadata) if metadata is not None else None
         self.values.update(payload)
-        for callback in list(self._data_listeners):
-            _dispatch(callback, payload)
+        self.last_metadata = meta
+        for data_cb in list(self._data_listeners):
+            _dispatch(data_cb, payload, meta)
         for key, value in payload.items():
             listeners = self._field_listeners.get(key)
             if listeners:
-                for callback in list(listeners):
-                    _dispatch(callback, value)
+                for field_cb in list(listeners):
+                    _dispatch(field_cb, value)
         return payload
 
     def handle_message(self, message: Mapping[str, Any]) -> None:
@@ -210,14 +231,16 @@ class TessieStreamVehicle:
         if "data" in message:
             decoded = decode_telemetry_data(message["data"])
             if decoded:
-                self.ingest(decoded)
-        raw_connectivity = message.get("connectivity")
-        if isinstance(raw_connectivity, Mapping):
-            connectivity: dict[str, Any] = dict(
-                cast(Mapping[str, Any], raw_connectivity)
-            )
-            for callback in list(self._connectivity_listeners):
-                _dispatch(callback, connectivity)
+                metadata = {
+                    key: message[key] for key in _METADATA_KEYS if key in message
+                }
+                self.ingest(decoded, metadata=metadata or None)
+        if isinstance(message.get("status"), str) and not any(
+            key in message for key in ("data", "alerts", "errors")
+        ):
+            connectivity: dict[str, Any] = dict(message)
+            for conn_cb in list(self._connectivity_listeners):
+                _dispatch(conn_cb, connectivity)
         raw_alerts = message.get("alerts")
         if isinstance(raw_alerts, list):
             alerts: list[dict[str, Any]] = [
@@ -226,8 +249,8 @@ class TessieStreamVehicle:
                 if isinstance(a, dict)
             ]
             if alerts:
-                for callback in list(self._alert_listeners):
-                    _dispatch(callback, alerts)
+                for alert_cb in list(self._alert_listeners):
+                    _dispatch(alert_cb, alerts)
         raw_errors = message.get("errors")
         if isinstance(raw_errors, list):
             errors: list[dict[str, Any]] = [
@@ -236,8 +259,8 @@ class TessieStreamVehicle:
                 if isinstance(e, dict)
             ]
             if errors:
-                for callback in list(self._error_listeners):
-                    _dispatch(callback, errors)
+                for error_cb in list(self._error_listeners):
+                    _dispatch(error_cb, errors)
 
     def _set_connected(self, state: bool) -> None:
         if self._connected == state:
@@ -286,7 +309,8 @@ class TessieStreamVehicle:
                     self._set_connected(True)
                     LOGGER.debug("Connected to Tessie stream for %s", self.vin)
 
-                    async for msg in ws:
+                    while True:
+                        msg = await ws.receive()
                         if msg.type is aiohttp.WSMsgType.TEXT:
                             try:
                                 payload = json.loads(msg.data)
@@ -305,8 +329,22 @@ class TessieStreamVehicle:
                                 ws.exception(),
                             )
                             break
+                        elif msg.type is aiohttp.WSMsgType.CLOSE:
+                            if msg.data == aiohttp.WSCloseCode.POLICY_VIOLATION:
+                                reason = msg.extra if isinstance(msg.extra, str) else ""
+                                terminal_err = _terminal_close_error(reason)
+                                LOGGER.error(
+                                    "Tessie stream closed for %s (code %s: %s)",
+                                    self.vin,
+                                    msg.data,
+                                    reason or "policy violation",
+                                )
+                                self._set_connected(False)
+                                if self._stream.on_auth_error is not None:
+                                    _dispatch(self._stream.on_auth_error, terminal_err)
+                                return
+                            break
                         elif msg.type in (
-                            aiohttp.WSMsgType.CLOSE,
                             aiohttp.WSMsgType.CLOSING,
                             aiohttp.WSMsgType.CLOSED,
                         ):
@@ -314,14 +352,19 @@ class TessieStreamVehicle:
             except asyncio.CancelledError:
                 raise
             except aiohttp.WSServerHandshakeError as err:
-                if err.status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
-                    auth_err: TeslaFleetError = (
-                        InvalidToken(status=err.status)
-                        if err.status == HTTPStatus.UNAUTHORIZED
-                        else Forbidden(status=err.status)
-                    )
+                if err.status in (
+                    HTTPStatus.UNAUTHORIZED,
+                    HTTPStatus.FORBIDDEN,
+                    HTTPStatus.NOT_FOUND,
+                ):
+                    if err.status == HTTPStatus.UNAUTHORIZED:
+                        auth_err: TeslaFleetError = InvalidToken(status=err.status)
+                    elif err.status == HTTPStatus.FORBIDDEN:
+                        auth_err = Forbidden(status=err.status)
+                    else:
+                        auth_err = NotFound(status=err.status)
                     LOGGER.error(
-                        "Tessie stream authentication failed for %s (HTTP %s)",
+                        "Tessie stream rejected for %s (HTTP %s)",
                         self.vin,
                         err.status,
                     )
