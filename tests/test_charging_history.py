@@ -1,10 +1,10 @@
 """Tests for typed Supercharger charging history parsing and pagination.
 
-Covers piece 1 of HAT-14's plan: frozen dataclasses (ChargingSession,
-ChargingFee, ChargingInvoice), bare and wrapped response shapes, tier usage
-exclusion, tax-inclusive cost per currency, pagination from page 1 with
-deduplication and newest-first ordering, single-date window fill-in, failed
-page propagation, and InvalidResponse on malformed payloads.
+Covers frozen dataclasses (ChargingSession, ChargingFee, ChargingInvoice), bare
+and wrapped response shapes, tier usage exclusion, tax-inclusive cost per
+currency, pagination from page 1 with deduplication and newest-first ordering,
+single-date window fill-in, failed page propagation, and InvalidResponse on
+malformed payloads.
 """
 
 from __future__ import annotations

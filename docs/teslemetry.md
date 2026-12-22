@@ -812,8 +812,8 @@ asyncio.run(main())
 ## Supercharger Charging History
 
 `charging.sessions_history()` reads every page of `/api/1/dx/charging/history`
-as frozen `ChargingSession`, `ChargingFee`, and `ChargingInvoice` dataclasses,
-leaving the raw `charging.history()` method unchanged. It requires the
+as frozen `ChargingSession`, `ChargingFee`, and `ChargingInvoice` dataclasses;
+use `charging.history()` for the raw single-page payload. It requires the
 `vehicle_charging_cmds` scope (and `vehicle_device_data` on scope-limited
 Teslemetry tokens). Without `vin`, it returns history for the whole account.
 
