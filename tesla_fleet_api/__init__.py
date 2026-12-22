@@ -22,6 +22,12 @@ from tesla_fleet_api.tariff import (
     unwrap_tariff_v2,
 )
 from tesla_fleet_api.tesla.bluetooth import TeslaBluetooth
+from tesla_fleet_api.tesla.charging import (
+    ChargingFee,
+    ChargingInvoice,
+    ChargingSession,
+    parse_charging_history,
+)
 from tesla_fleet_api.tesla.fleet import TeslaFleetApi
 from tesla_fleet_api.tesla.oauth import TeslaFleetOAuth
 from tesla_fleet_api.tesla.vehicle.stream_glue import BleBroadcastStreamGlue, StreamSink
@@ -36,6 +42,9 @@ from tesla_fleet_api.util import firmware_at_least, firmware_compare
 __all__ = [
     "BleBroadcastPublisher",
     "BleBroadcastStreamGlue",
+    "ChargingFee",
+    "ChargingInvoice",
+    "ChargingSession",
     "FieldPath",
     "Observation",
     "ObservationFunnel",
@@ -58,6 +67,7 @@ __all__ = [
     "firmware_compare",
     "get_tariff_periods",
     "is_valid_region",
+    "parse_charging_history",
     "register_client",
     "unwrap_tariff_v2",
 ]
