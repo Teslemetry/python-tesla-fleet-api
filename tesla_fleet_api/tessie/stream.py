@@ -352,6 +352,7 @@ class TessieStreamVehicle:
                             )
                             clean_close = msg.data in (
                                 None,
+                                0,
                                 aiohttp.WSCloseCode.OK,
                                 aiohttp.WSCloseCode.GOING_AWAY,
                             )
