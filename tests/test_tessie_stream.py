@@ -443,3 +443,45 @@ class TessieStreamTests(IsolatedAsyncioTestCase):
             first_gap = connect_times[1] - connect_times[0]
             second_gap = connect_times[2] - connect_times[1]
             self.assertGreater(second_gap, first_gap * 1.4)
+
+    async def test_websocket_stream_logs_non_terminal_close(self) -> None:
+        """Non-terminal server CLOSE frames are logged at DEBUG with close code."""
+        connections = 0
+        reconnected = asyncio.Event()
+
+        async def ws_handler(request: web.Request) -> web.WebSocketResponse:
+            nonlocal connections
+            connections += 1
+            ws = web.WebSocketResponse()
+            await ws.prepare(request)
+            if connections == 1:
+                await ws.close(code=1001, message=b"going away")
+            else:
+                reconnected.set()
+                async for _ in ws:
+                    pass
+            return ws
+
+        server_url = await self._start_ws_server(ws_handler)
+        async with aiohttp.ClientSession() as session:
+            stream = TessieStream(
+                session,
+                "tok",
+                server=server_url,
+                initial_backoff=0.05,
+                max_backoff=0.1,
+            )
+            stream.get_vehicle(self.VIN)
+
+            with self.assertLogs("tesla_fleet_api", level="DEBUG") as cm:
+                async with stream:
+                    await asyncio.wait_for(reconnected.wait(), timeout=3.0)
+
+            self.assertTrue(
+                any(
+                    f"Tessie stream closed for {self.VIN} (code 1001: going away)"
+                    in line
+                    for line in cm.output
+                ),
+                cm.output,
+            )
