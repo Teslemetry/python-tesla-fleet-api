@@ -366,6 +366,7 @@ class TessieStreamVehicle:
                                 self.vin,
                                 msg.type.name,
                             )
+                            clean_close = msg.type is aiohttp.WSMsgType.CLOSED
                             break
             except asyncio.CancelledError:
                 raise

@@ -489,9 +489,9 @@ class TessieStreamTests(IsolatedAsyncioTestCase):
     async def test_websocket_stream_reconnects_immediately_after_stable_clean_close(
         self,
     ) -> None:
-        """Clean CLOSE frames (1000, 1001, or empty code 0) reconnect without sleeping."""
-        for close_code in (aiohttp.WSCloseCode.OK, 0):
-            with self.subTest(close_code=close_code):
+        """Clean CLOSE frames (1000, 1001, empty code 0) and transport EOF reconnect without sleeping."""
+        for close_mode in (aiohttp.WSCloseCode.OK, 0, "eof"):
+            with self.subTest(close_mode=close_mode):
                 closed_at: float | None = None
                 reconnected_at: float | None = None
                 first_connected = asyncio.Event()
@@ -499,7 +499,7 @@ class TessieStreamTests(IsolatedAsyncioTestCase):
 
                 async def ws_handler(
                     request: web.Request,
-                    code: int = close_code,
+                    mode: int | str = close_mode,
                     connected_ev: asyncio.Event = first_connected,
                     reconnected_ev: asyncio.Event = reconnected,
                 ) -> web.WebSocketResponse:
@@ -510,11 +510,14 @@ class TessieStreamTests(IsolatedAsyncioTestCase):
                         await connected_ev.wait()
                         await asyncio.sleep(0.06)
                         closed_at = asyncio.get_running_loop().time()
-                        if code == 0:
+                        if mode == "eof":
+                            assert request.transport is not None
+                            request.transport.close()
+                        elif mode == 0:
                             assert ws._writer is not None
                             await ws._writer.send_frame(b"", aiohttp.WSMsgType.CLOSE)
                         else:
-                            await ws.close(code=code)
+                            await ws.close(code=int(mode))
                     else:
                         reconnected_at = asyncio.get_running_loop().time()
                         reconnected_ev.set()
