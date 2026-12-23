@@ -329,8 +329,8 @@ class TessieStreamVehicle:
                             )
                             break
                         elif msg.type is aiohttp.WSMsgType.CLOSE:
+                            reason = msg.extra if isinstance(msg.extra, str) else ""
                             if msg.data == aiohttp.WSCloseCode.POLICY_VIOLATION:
-                                reason = msg.extra if isinstance(msg.extra, str) else ""
                                 terminal_err = _terminal_close_error(reason)
                                 LOGGER.error(
                                     "Tessie stream closed for %s (code %s: %s)",
@@ -342,11 +342,22 @@ class TessieStreamVehicle:
                                 if self._stream.on_auth_error is not None:
                                     _dispatch(self._stream.on_auth_error, terminal_err)
                                 return
+                            LOGGER.debug(
+                                "Tessie stream closed for %s (code %s%s)",
+                                self.vin,
+                                msg.data,
+                                f": {reason}" if reason else "",
+                            )
                             break
                         elif msg.type in (
                             aiohttp.WSMsgType.CLOSING,
                             aiohttp.WSMsgType.CLOSED,
                         ):
+                            LOGGER.debug(
+                                "Tessie stream closed for %s (%s)",
+                                self.vin,
+                                msg.type.name,
+                            )
                             break
             except asyncio.CancelledError:
                 raise
