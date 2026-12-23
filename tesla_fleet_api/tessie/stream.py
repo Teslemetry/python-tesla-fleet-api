@@ -297,6 +297,8 @@ class TessieStreamVehicle:
 
         while not self._stopped:
             connected_at: float | None = None
+            clean_close = False
+            was_stable = False
             try:
                 async with self._stream.session.ws_connect(
                     url,
@@ -348,6 +350,11 @@ class TessieStreamVehicle:
                                 msg.data,
                                 f": {reason}" if reason else "",
                             )
+                            clean_close = msg.data in (
+                                None,
+                                aiohttp.WSCloseCode.OK,
+                                aiohttp.WSCloseCode.GOING_AWAY,
+                            )
                             break
                         elif msg.type in (
                             aiohttp.WSMsgType.CLOSING,
@@ -396,17 +403,20 @@ class TessieStreamVehicle:
                     backoff,
                 )
             finally:
-                if (
+                was_stable = (
                     connected_at is not None
                     and asyncio.get_running_loop().time() - connected_at
                     >= self._stream.backoff_reset_delay
-                ):
+                )
+                if was_stable:
                     backoff = self._stream.initial_backoff
                 self._ws = None
                 self._set_connected(False)
 
             if self._stopped:
                 break
+            if clean_close and was_stable:
+                continue
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, self._stream.max_backoff)
 
