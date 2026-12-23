@@ -136,7 +136,7 @@ def _parse_authorized_clients(  # pyright: ignore[reportUnusedFunction]
 _GATEWAY_INTERFACES = ("eth", "wifi")
 # The Powerwall's own hotspot and inter-Powerwall network; the LAN rarely
 # routes to it, even when Tesla reports it as the active route.
-_POWERWALL_INTERNAL_NETWORK = ipaddress.IPv4Network("192.168.90.0/24")
+POWERWALL_INTERNAL_NETWORK = ipaddress.IPv4Network("192.168.90.0/24")
 
 _DOTTED_QUAD_OCTET = r"(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])"
 _DOTTED_QUAD_RE = re.compile(
@@ -216,32 +216,36 @@ def _parse_gateway_address(
     """Pick the gateway's LAN IPv4 from a ``networking_status`` response.
 
     Considers only ``eth``/``wifi`` (never ``gsm`` - cellular isn't a LAN
-    path), in that order, and picks the first usable address that is inside
-    one of ``networks``, else the first usable one. A 192.168.90.0/24 address
-    is usable only by a caller on that network itself, meaning one of
-    ``networks`` lies within it and contains the address. ``active_route`` is
-    ignored: Tesla has reported it on an unreachable 192.168.90.x ``eth``.
-    Returns ``None`` when neither interface yields a usable address.
+    path), in that order, and picks the first decodable address that is
+    reachable from one of ``networks``, else the first outside
+    :data:`POWERWALL_INTERNAL_NETWORK`, else the first. A caller network
+    reaches an internal address only when it lies within the internal network.
+    ``active_route`` is ignored: Tesla has reported it on an unreachable
+    192.168.90.x ``eth``. Returns ``None`` when neither interface yields an
+    address.
     """
     body = _networking_status_body(payload)
     local_networks = tuple(networks)
+    candidates = [
+        ipaddress.IPv4Address(address)
+        for name in _GATEWAY_INTERFACES
+        if (address := _interface_address(body.get(name))) is not None
+    ]
 
-    def usable(address: ipaddress.IPv4Address) -> bool:
+    for address in candidates:
         # A wider caller network, such as a 192.168.0.0/16 LAN or a container
         # bridge, contains the internal range without being connected to it.
-        return address not in _POWERWALL_INTERNAL_NETWORK or any(
-            address in network and network.subnet_of(_POWERWALL_INTERNAL_NETWORK)
+        if any(
+            address in network
+            and (
+                address not in POWERWALL_INTERNAL_NETWORK
+                or network.subnet_of(POWERWALL_INTERNAL_NETWORK)
+            )
             for network in local_networks
-        )
-
-    candidates = [
-        address
-        for name in _GATEWAY_INTERFACES
-        if (decoded := _interface_address(body.get(name))) is not None
-        and usable(address := ipaddress.IPv4Address(decoded))
-    ]
+        ):
+            return str(address)
     for address in candidates:
-        if any(address in network for network in local_networks):
+        if address not in POWERWALL_INTERNAL_NETWORK:
             return str(address)
     return str(candidates[0]) if candidates else None
 
@@ -601,14 +605,15 @@ class TeslemetryEnergySite(EnergySite):
         of in the caller. Raises
         :class:`~tesla_fleet_api.exceptions.InvalidResponse` on a null
         response body or an unrecognized response shape; returns ``None``
-        when the response is well-formed but no interface yields a usable
-        address, so the gateway reports no address on the home network.
+        when the response is well-formed but no interface yields an
+        address.
 
         Pass the caller's own IPv4 ``networks`` to prefer an address that is
         reachable from them; otherwise ethernet is preferred over Wi-Fi. An
-        address on the Powerwall's internal 192.168.90.0/24 network is
-        returned only when one of ``networks`` is on that network, so a
-        caller there must pass its networks. See
+        address on the Powerwall's internal 192.168.90.0/24 network comes
+        last, unless one of ``networks`` is on that network. It works only for
+        a caller with a route into that network; check for it with
+        :data:`POWERWALL_INTERNAL_NETWORK`. See
         :func:`_parse_gateway_address` for the exact selection rule.
         """
         return _parse_gateway_address(await self.get_networking_status(), networks)

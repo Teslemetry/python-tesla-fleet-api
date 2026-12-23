@@ -632,20 +632,24 @@ are considered (never `gsm` -
 cellular is not a LAN path). Pass the caller's own IPv4 networks to prefer an
 address inside one of them; otherwise ethernet is preferred over Wi-Fi. An
 address in `192.168.90.0/24` (the Powerwall's own hotspot and inter-Powerwall
-network) is never returned, unless one of the networks you pass is
-`192.168.90.0/24` or a part of it: a caller connected to that network must pass
-its networks. A wider network that merely contains the range, such as
-`192.168.0.0/16`, does not count. `active_route` is ignored,
+network) is returned only when there is no other, unless one of the networks you
+pass is `192.168.90.0/24` or a part of it. A wider network that merely contains
+the range, such as `192.168.0.0/16`, does not count. `active_route` is ignored,
 because Tesla has reported it on an unreachable `192.168.90.x` ethernet
 address. A null response body or an
 unrecognized response shape raises
 `tesla_fleet_api.exceptions.InvalidResponse`, so malformed data is never
-mistaken for "no address". A well-formed response where no interface yields a
-usable address returns `None`: the gateway answered through Tesla's cloud, but
-reports no address on the home network.
+mistaken for "no address". A well-formed response where no interface yields an
+address returns `None`.
+
+To tell whether the returned address is on the internal network, check it
+against `POWERWALL_INTERNAL_NETWORK`. Such an address works only for a caller
+with a route into that network, and the Powerwall may be off the home network.
 
 ```python
-from ipaddress import IPv4Network
+from ipaddress import IPv4Address, IPv4Network
+
+from tesla_fleet_api.teslemetry import POWERWALL_INTERNAL_NETWORK
 
 
 async def main():
@@ -661,6 +665,8 @@ async def main():
             [IPv4Network("192.168.1.0/24")]
         )
         print(address)  # e.g. "192.168.1.138", or None
+        if address and IPv4Address(address) in POWERWALL_INTERNAL_NETWORK:
+            print("The Powerwall may be off the home network")
 
         # The untyped response is still available when callers need the exact
         # Teslemetry payload.
