@@ -3,7 +3,13 @@
 from tesla_fleet_api.tesla.fleet import TeslaFleetApi
 from tesla_fleet_api.tesla.bluetooth import TeslaBluetooth
 from tesla_fleet_api.tesla.oauth import TeslaFleetOAuth
-from tesla_fleet_api.tesla.charging import Charging
+from tesla_fleet_api.tesla.charging import (
+    Charging,
+    ChargingFee,
+    ChargingInvoice,
+    ChargingSession,
+    parse_charging_history,
+)
 from tesla_fleet_api.tesla.energysite import EnergySites, EnergySite
 from tesla_fleet_api.tesla.partner import Partner
 from tesla_fleet_api.tesla.powerwall import PowerwallClient, PowerwallEnergySite
@@ -32,6 +38,10 @@ __all__ = [
     "TeslaBluetooth",
     "TeslaFleetOAuth",
     "Charging",
+    "ChargingFee",
+    "ChargingInvoice",
+    "ChargingSession",
+    "parse_charging_history",
     "EnergySites",
     "EnergySite",
     "EnergySiteRouter",

@@ -5,7 +5,13 @@ from tesla_fleet_api.const import (
     AuthorizedClientType,
     AuthorizedVerificationType,
 )
-from tesla_fleet_api.tesla.charging import Charging
+from tesla_fleet_api.tesla.charging import (
+    Charging,
+    ChargingFee,
+    ChargingInvoice,
+    ChargingSession,
+    parse_charging_history,
+)
 from tesla_fleet_api.tesla.energysite import EnergySite, EnergySites
 from tesla_fleet_api.tesla.user import User
 from tesla_fleet_api.teslemetry.business import (
@@ -44,6 +50,10 @@ __all__ = [
     "AuthorizedVerificationType",
     "parse_authorized_clients",
     "Charging",
+    "ChargingFee",
+    "ChargingInvoice",
+    "ChargingSession",
+    "parse_charging_history",
     "EnergySites",
     "EnergySite",
     "User",

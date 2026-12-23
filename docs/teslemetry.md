@@ -818,3 +818,49 @@ async def main():
 
 asyncio.run(main())
 ```
+
+## Supercharger Charging History
+
+`charging.sessions_history()` reads every page of `/api/1/dx/charging/history`
+as frozen `ChargingSession`, `ChargingFee`, and `ChargingInvoice` dataclasses;
+use `charging.history()` for the raw single-page payload. It requires the
+`vehicle_charging_cmds` scope (and `vehicle_device_data` on scope-limited
+Teslemetry tokens). Without `vin`, it returns history for the whole account.
+
+- Pages start at `pageNo=1` with `page_size=50` (the maximum Tesla accepts)
+  and omit `sortBy`/`sortOrder`, which Tesla rejects or ignores.
+- Sessions are deduplicated by `session_id` and returned newest first.
+- If only `start` or only `end` is supplied, the other bound is filled in
+  automatically, because Tesla ignores single-sided date filters.
+- Both bare `{"data": [...], "totalResults": n}` and `{"response": ...}`
+  envelopes are accepted; any unrecognized shape or null body raises
+  `tesla_fleet_api.exceptions.InvalidResponse`.
+- If any page fails, the whole call fails rather than returning partial data.
+- `session.energy` sums `usage_base` across `CHARGING` fees billed in `kwh`
+  (tier usage figures are not added because they repeat part of `usage_base`),
+  and returns `None` when a session is billed by the minute or has no kWh fee.
+- `session.costs` sums tax-inclusive `total_due` per currency code without
+  combining different currencies; it returns `{currency: 0.0}` for a free
+  session and `{}` when no fees are present yet.
+
+```python
+import asyncio
+from datetime import UTC, datetime
+import aiohttp
+from tesla_fleet_api import Teslemetry
+
+async def main():
+    async with aiohttp.ClientSession() as session:
+        teslemetry = Teslemetry(
+            session=session,
+            access_token="<access_token>",
+        )
+
+        sessions = await teslemetry.charging.sessions_history(
+            start=datetime(2025, 1, 1, tzinfo=UTC),
+        )
+        for item in sessions:
+            print(item.vin, item.site_location_name, item.energy, item.costs)
+
+asyncio.run(main())
+```
