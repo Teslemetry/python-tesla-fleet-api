@@ -3,8 +3,9 @@ over the Teslemetry ``command/networking_status`` endpoint.
 
 Only ``eth``/``wifi`` are considered (never ``gsm`` - cellular isn't a LAN
 path), in ``eth``, ``wifi`` order: an address inside a caller-supplied
-network wins, then any. An address in 192.168.90.0/24, the Powerwall's
-internal network, counts only for a caller on that network. Address
+network wins, then one outside 192.168.90.0/24, the Powerwall's internal
+network, then any. A caller network wider than 192.168.90.0/24 does not count
+as containing an internal address. Address
 fields on the wire have been observed as both raw big-endian uint32 integers
 and dotted-quad strings - see ``GatewayAddressRealCaptureTests`` and
 ``GatewayAddressStringFormatTests`` for the real captured samples this
@@ -19,12 +20,13 @@ response that simply has no usable interface returns ``None``.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from ipaddress import IPv4Network
+from ipaddress import IPv4Address, IPv4Network
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock
 
 from tesla_fleet_api.exceptions import InvalidResponse
+from tesla_fleet_api.teslemetry import POWERWALL_INTERNAL_NETWORK
 from tesla_fleet_api.teslemetry.teslemetry import Teslemetry
 
 _UNSET = object()
@@ -377,8 +379,9 @@ class GatewayAddressNetworkPreferenceTests(IsolatedAsyncioTestCase):
 
 class GatewayAddressInternalNetworkTests(IsolatedAsyncioTestCase):
     """A Powerwall that dropped off the home network still reports its internal
-    192.168.90.2 ``eth``. Offering that address sent people to a host they
-    cannot reach, so only a caller on 192.168.90.0/24 itself may get it.
+    192.168.90.2 ``eth``. Some people have bridged into that network, so the
+    address is offered last rather than withheld, and callers can tell it is
+    internal (maintainer's correction to #257).
     """
 
     OFF_HOME_NETWORK_RESPONSE = {
@@ -400,7 +403,7 @@ class GatewayAddressInternalNetworkTests(IsolatedAsyncioTestCase):
         }
     }
 
-    async def test_internal_address_is_not_offered(self) -> None:
+    async def test_only_internal_address_is_offered_and_identifiable(self) -> None:
         for name, networks in {
             "no networks": [],
             "home network": [IPv4Network("192.168.1.0/24")],
@@ -411,14 +414,24 @@ class GatewayAddressInternalNetworkTests(IsolatedAsyncioTestCase):
             with self.subTest(name):
                 site = _make_site(self.OFF_HOME_NETWORK_RESPONSE)
 
-                self.assertIsNone(await site.find_gateway_address(networks))
+                result = await site.find_gateway_address(networks)
 
-    async def test_wide_home_network_picks_wifi_over_internal_eth(self) -> None:
-        site = _make_site(GatewayAddressNetworkPreferenceTests.TWO_POWERWALL_RESPONSE)
+                self.assertEqual(result, "192.168.90.2")
+                self.assertIn(IPv4Address(result), POWERWALL_INTERNAL_NETWORK)
 
-        result = await site.find_gateway_address([IPv4Network("192.168.0.0/16")])
+    async def test_wider_network_picks_wifi_over_internal_eth(self) -> None:
+        for name, network in {
+            "wide home network": IPv4Network("192.168.0.0/16"),
+            "container bridge": IPv4Network("192.168.80.0/20"),
+        }.items():
+            with self.subTest(name):
+                site = _make_site(
+                    GatewayAddressNetworkPreferenceTests.TWO_POWERWALL_RESPONSE
+                )
 
-        self.assertEqual(result, "192.168.1.252")
+                result = await site.find_gateway_address([network])
+
+                self.assertEqual(result, "192.168.1.252")
 
     async def test_caller_on_internal_network_gets_internal_address(self) -> None:
         for name, response in {
@@ -441,7 +454,10 @@ class GatewayAddressInternalNetworkTests(IsolatedAsyncioTestCase):
             {"response": {"wifi": {"ipv4_config": {"address": "192.168.91.1"}}}}
         )
 
-        self.assertEqual(await site.find_gateway_address(), "192.168.91.1")
+        result = await site.find_gateway_address()
+
+        self.assertEqual(result, "192.168.91.1")
+        self.assertNotIn(IPv4Address(result), POWERWALL_INTERNAL_NETWORK)
 
 
 class GatewayAddressStringFormatTests(IsolatedAsyncioTestCase):
