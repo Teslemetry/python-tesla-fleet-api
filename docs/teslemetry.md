@@ -632,13 +632,17 @@ are considered (never `gsm` -
 cellular is not a LAN path). Pass the caller's own IPv4 networks to prefer an
 address inside one of them; otherwise ethernet is preferred over Wi-Fi. An
 address in `192.168.90.0/24` (the Powerwall's own hotspot and inter-Powerwall
-network) is used only when there is no other. `active_route` is ignored,
+network) is never returned, unless one of the networks you pass is
+`192.168.90.0/24` or a part of it: a caller connected to that network must pass
+its networks. A wider network that merely contains the range, such as
+`192.168.0.0/16`, does not count. `active_route` is ignored,
 because Tesla has reported it on an unreachable `192.168.90.x` ethernet
 address. A null response body or an
 unrecognized response shape raises
 `tesla_fleet_api.exceptions.InvalidResponse`, so malformed data is never
-mistaken for "no address"; a well-formed response where no interface yields a
-usable address returns `None` instead.
+mistaken for "no address". A well-formed response where no interface yields a
+usable address returns `None`: the gateway answered through Tesla's cloud, but
+reports no address on the home network.
 
 ```python
 from ipaddress import IPv4Network

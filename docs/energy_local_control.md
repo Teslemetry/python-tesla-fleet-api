@@ -120,8 +120,8 @@ The example uses `192.168.91.1`, the gateway's own WiFi access point. When
 your client connects over your own LAN instead, you can discover the
 gateway's LAN IP over the cloud with
 `TeslemetryEnergySite.find_gateway_address()`, which reads the gateway's
-`networking_status` and returns the decoded IPv4 of its active `eth`/`wifi`
-interface (or `None` when no usable interface is reported) - see
+`networking_status` and returns the decoded IPv4 of its `eth` or `wifi`
+interface (or `None` when it reports no address on the home network) - see
 [Teslemetry](teslemetry.md#energy-site-gateway-address).
 
 ## 4. Wait for the key to be paired

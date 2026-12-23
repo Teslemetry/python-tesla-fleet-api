@@ -216,26 +216,32 @@ def _parse_gateway_address(
     """Pick the gateway's LAN IPv4 from a ``networking_status`` response.
 
     Considers only ``eth``/``wifi`` (never ``gsm`` - cellular isn't a LAN
-    path), in that order, and picks the first decodable address that is
-    inside one of ``networks``, else the first outside 192.168.90.0/24,
-    else the first. ``active_route`` is ignored: Tesla has reported it on
-    an unreachable 192.168.90.x ``eth``. Returns ``None`` when neither
-    interface yields an address - a well-formed response can simply lack a
-    usable interface.
+    path), in that order, and picks the first usable address that is inside
+    one of ``networks``, else the first usable one. A 192.168.90.0/24 address
+    is usable only by a caller on that network itself, meaning one of
+    ``networks`` lies within it and contains the address. ``active_route`` is
+    ignored: Tesla has reported it on an unreachable 192.168.90.x ``eth``.
+    Returns ``None`` when neither interface yields a usable address.
     """
     body = _networking_status_body(payload)
-    candidates = [
-        ipaddress.IPv4Address(address)
-        for name in _GATEWAY_INTERFACES
-        if (address := _interface_address(body.get(name))) is not None
-    ]
     local_networks = tuple(networks)
 
+    def usable(address: ipaddress.IPv4Address) -> bool:
+        # A wider caller network, such as a 192.168.0.0/16 LAN or a container
+        # bridge, contains the internal range without being connected to it.
+        return address not in _POWERWALL_INTERNAL_NETWORK or any(
+            address in network and network.subnet_of(_POWERWALL_INTERNAL_NETWORK)
+            for network in local_networks
+        )
+
+    candidates = [
+        address
+        for name in _GATEWAY_INTERFACES
+        if (decoded := _interface_address(body.get(name))) is not None
+        and usable(address := ipaddress.IPv4Address(decoded))
+    ]
     for address in candidates:
         if any(address in network for network in local_networks):
-            return str(address)
-    for address in candidates:
-        if address not in _POWERWALL_INTERNAL_NETWORK:
             return str(address)
     return str(candidates[0]) if candidates else None
 
@@ -595,12 +601,14 @@ class TeslemetryEnergySite(EnergySite):
         of in the caller. Raises
         :class:`~tesla_fleet_api.exceptions.InvalidResponse` on a null
         response body or an unrecognized response shape; returns ``None``
-        when the response is well-formed but no interface yields an
-        address.
+        when the response is well-formed but no interface yields a usable
+        address, so the gateway reports no address on the home network.
 
         Pass the caller's own IPv4 ``networks`` to prefer an address that is
-        reachable from them; otherwise ethernet is preferred over Wi-Fi, and
-        a 192.168.90.x address is used only when there is no other. See
+        reachable from them; otherwise ethernet is preferred over Wi-Fi. An
+        address on the Powerwall's internal 192.168.90.0/24 network is
+        returned only when one of ``networks`` is on that network, so a
+        caller there must pass its networks. See
         :func:`_parse_gateway_address` for the exact selection rule.
         """
         return _parse_gateway_address(await self.get_networking_status(), networks)

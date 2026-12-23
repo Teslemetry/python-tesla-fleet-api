@@ -3,7 +3,8 @@ over the Teslemetry ``command/networking_status`` endpoint.
 
 Only ``eth``/``wifi`` are considered (never ``gsm`` - cellular isn't a LAN
 path), in ``eth``, ``wifi`` order: an address inside a caller-supplied
-network wins, then one outside 192.168.90.0/24, then any. Address
+network wins, then any. An address in 192.168.90.0/24, the Powerwall's
+internal network, counts only for a caller on that network. Address
 fields on the wire have been observed as both raw big-endian uint32 integers
 and dotted-quad strings - see ``GatewayAddressRealCaptureTests`` and
 ``GatewayAddressStringFormatTests`` for the real captured samples this
@@ -358,15 +359,6 @@ class GatewayAddressNetworkPreferenceTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(result, "192.168.1.138")
 
-    async def test_only_internal_address_is_last_resort(self) -> None:
-        site = _make_site(
-            {"response": {"eth": {"ipv4_config": {"address": "192.168.90.2"}}}}
-        )
-
-        result = await site.find_gateway_address([IPv4Network("192.168.1.0/24")])
-
-        self.assertEqual(result, "192.168.90.2")
-
     async def test_no_usable_address_returns_none(self) -> None:
         site = _make_site(
             {
@@ -381,6 +373,75 @@ class GatewayAddressNetworkPreferenceTests(IsolatedAsyncioTestCase):
         result = await site.find_gateway_address([IPv4Network("10.0.0.0/8")])
 
         self.assertIsNone(result)
+
+
+class GatewayAddressInternalNetworkTests(IsolatedAsyncioTestCase):
+    """A Powerwall that dropped off the home network still reports its internal
+    192.168.90.2 ``eth``. Offering that address sent people to a host they
+    cannot reach, so only a caller on 192.168.90.0/24 itself may get it.
+    """
+
+    OFF_HOME_NETWORK_RESPONSE = {
+        "response": {
+            "eth": {
+                "enabled": True,
+                "ipv4_config": {
+                    "dhcp_enabled": True,
+                    "address": "192.168.90.2",
+                    "subnet_mask": "255.255.255.0",
+                },
+            },
+            "wifi": {"enabled": True},
+            "gsm": {
+                "enabled": True,
+                "active_route": True,
+                "ipv4_config": {"address": "10.17.123.246"},
+            },
+        }
+    }
+
+    async def test_internal_address_is_not_offered(self) -> None:
+        for name, networks in {
+            "no networks": [],
+            "home network": [IPv4Network("192.168.1.0/24")],
+            "wide home network": [IPv4Network("192.168.0.0/16")],
+            "container bridge": [IPv4Network("192.168.80.0/20")],
+            "other part of the internal network": [IPv4Network("192.168.90.128/25")],
+        }.items():
+            with self.subTest(name):
+                site = _make_site(self.OFF_HOME_NETWORK_RESPONSE)
+
+                self.assertIsNone(await site.find_gateway_address(networks))
+
+    async def test_wide_home_network_picks_wifi_over_internal_eth(self) -> None:
+        site = _make_site(GatewayAddressNetworkPreferenceTests.TWO_POWERWALL_RESPONSE)
+
+        result = await site.find_gateway_address([IPv4Network("192.168.0.0/16")])
+
+        self.assertEqual(result, "192.168.1.252")
+
+    async def test_caller_on_internal_network_gets_internal_address(self) -> None:
+        for name, response in {
+            "only address": self.OFF_HOME_NETWORK_RESPONSE,
+            "wifi on another network": (
+                GatewayAddressNetworkPreferenceTests.TWO_POWERWALL_RESPONSE
+            ),
+        }.items():
+            with self.subTest(name):
+                site = _make_site(response)
+
+                result = await site.find_gateway_address(
+                    [IPv4Network("192.168.90.0/24")]
+                )
+
+                self.assertEqual(result, "192.168.90.2")
+
+    async def test_access_point_network_is_not_internal(self) -> None:
+        site = _make_site(
+            {"response": {"wifi": {"ipv4_config": {"address": "192.168.91.1"}}}}
+        )
+
+        self.assertEqual(await site.find_gateway_address(), "192.168.91.1")
 
 
 class GatewayAddressStringFormatTests(IsolatedAsyncioTestCase):
