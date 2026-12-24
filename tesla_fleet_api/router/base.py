@@ -13,6 +13,7 @@ from typing import (
 import aiohttp
 import bleak.exc
 
+from tesla_fleet_api._redact import redact_url
 from tesla_fleet_api.const import LOGGER
 from tesla_fleet_api.exceptions import (
     KEY_REJECTED_FAULTS,
@@ -305,7 +306,7 @@ class Router(Generic[PrimaryT, SecondaryT]):
                         name,
                         self._backend_field(backend),
                         type(e).__name__,
-                        e,
+                        redact_url(e),
                     )
                     raise
                 except (Exception, TeslaFleetError) as e:  # noqa: BLE001 - classified below
@@ -315,7 +316,7 @@ class Router(Generic[PrimaryT, SecondaryT]):
                         name,
                         self._backend_field(backend),
                         type(e).__name__,
-                        e,
+                        redact_url(e),
                     )
                     if self._on_result is not None:
                         fail_over = await _maybe_await(

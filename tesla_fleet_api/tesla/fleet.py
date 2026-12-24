@@ -2,11 +2,13 @@
 
 from collections.abc import Awaitable, Callable
 from json import dumps
+from logging import DEBUG
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import aiohttp
 
 from tesla_fleet_api import __version__ as VERSION
+from tesla_fleet_api._redact import redact, redact_url
 from tesla_fleet_api.const import LOGGER, SERVERS, TOKEN_URLS, Method, Region, Scope
 from tesla_fleet_api.exceptions import (
     InvalidRegion,
@@ -53,8 +55,8 @@ def _log_request_result(command: str, transport: str, data: Any) -> None:
         "command=%s transport=%s result=%s reason=%s",
         command,
         transport,
-        result_data.get("result"),
-        result_data.get("reason"),
+        redact(result_data.get("result")),
+        redact(result_data.get("reason")),
     )
 
 
@@ -179,10 +181,12 @@ class TeslaFleetApi(Tesla):
                     for k, v in params.items()
                     if v is not None
                 }
-                LOGGER.debug("Parameters: %s", params)
+                if LOGGER.isEnabledFor(DEBUG):
+                    LOGGER.debug("Parameters: %s", redact(params))
             if json:
                 json = {k: v for k, v in json.items() if v is not None}
-                LOGGER.debug("Body: %s", dumps(json))
+                if LOGGER.isEnabledFor(DEBUG):
+                    LOGGER.debug("Body: %s", dumps(redact(json)))
                 headers["Content-Type"] = "application/json"
 
             async with self.session.request(
@@ -192,7 +196,7 @@ class TeslaFleetApi(Tesla):
                 json=json,
                 params=params,
             ) as resp:
-                LOGGER.debug("Status %s from %s", resp.status, resp.url)
+                LOGGER.debug("Status %s from %s", resp.status, redact_url(resp.url))
                 if "x-txid" in resp.headers:
                     LOGGER.debug("Response TXID: %s", resp.headers["x-txid"])
                 if "RateLimit-Reset" in resp.headers:
@@ -210,14 +214,15 @@ class TeslaFleetApi(Tesla):
                     raise ResponseError(status=resp.status, data=await resp.text())
 
                 data = await resp.json()
-                LOGGER.debug("Response JSON: %s", data)
+                if LOGGER.isEnabledFor(DEBUG):
+                    LOGGER.debug("Response JSON: %s", redact(data))
         except (Exception, TeslaFleetError) as e:
             LOGGER.debug(
                 "command=%s transport=%s result=error error=%s: %s",
                 command,
                 self._transport_name,
                 type(e).__name__,
-                e,
+                redact_url(e),
             )
             raise
         _log_request_result(command, self._transport_name, data)
@@ -244,7 +249,7 @@ class TeslaFleetApi(Tesla):
         async with self.session.request(
             Method.GET, f"{self.server}/{path}", headers=headers, params=params
         ) as resp:
-            LOGGER.debug("Status %s from %s", resp.status, resp.url)
+            LOGGER.debug("Status %s from %s", resp.status, redact_url(resp.url))
             if not resp.ok:
                 await raise_for_status(resp)
             return await resp.read()
