@@ -51,6 +51,9 @@ command=set_charge_limit transport=fleet result=True reason=
 Responses that are valid JSON but not objects, such as `null`, lists, or
 scalars, are returned unchanged and log as `result=success`.
 
+PINs, passwords and tokens are logged as `[redacted]`. Everything else in a
+request and its response, including VINs and locations, is logged as sent.
+
 ## Create a Vehicle
 
 You can create a `VehicleFleet` instance for a specific vehicle using its VIN:

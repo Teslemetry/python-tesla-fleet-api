@@ -43,6 +43,9 @@ logging.getLogger("tesla_fleet_api").setLevel(logging.DEBUG)
 Responses that are valid JSON but not objects, such as `null`, lists, or
 scalars, are returned unchanged and log as `result=success`.
 
+PINs, passwords and tokens are logged as `[redacted]`. Everything else in a
+request and its response, including VINs and locations, is logged as sent.
+
 `vehicle.map()` is the one method that returns raw bytes (a PNG image). Every
 other method decodes JSON, so `format="csv"` on `drives`, `charges`, `idles`,
 `states` and `charging_invoices` is not supported.

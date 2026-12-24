@@ -312,6 +312,9 @@ for examples and the signed-command naming details.
 REST responses that are valid JSON but not objects, such as `null`, lists, or
 scalars, are returned unchanged and log as `result=success`.
 
+PINs, passwords and tokens are logged as `[redacted]`. Everything else in a
+request and its response, including VINs and locations, is logged as sent.
+
 ### Teslemetry
 
 The `Teslemetry` class provides methods to interact with the Teslemetry service. Here's a basic example:

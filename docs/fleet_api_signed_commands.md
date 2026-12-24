@@ -231,6 +231,9 @@ For signed commands, `command` is the underlying VCSEC or infotainment field
 name (for example `RKE_ACTION_LOCK` or `chargingSetLimitAction`), not the Python
 method name.
 
+PINs, passwords and tokens are logged as `[redacted]`. Everything else in a
+request and its response, including VINs and locations, is logged as sent.
+
 ## Flash Lights
 
 You can flash the lights of a specific vehicle using its VIN:
