@@ -119,10 +119,36 @@ class EnergyDeviceSigner:
             signed_data, padding.PKCS1v15(), hashes.SHA512()
         )
 
+        return self._routable(
+            envelope,
+            expires_at,
+            message_uuid if message_uuid is not None else uuid.uuid4().bytes,
+            signature,
+        )
+
+    def signed_size(self, envelope: bytes) -> int:
+        """Return the byte length :meth:`sign` produces for ``envelope``.
+
+        Lets a caller declare the length before anything is signed. It is exact
+        because every field ``sign`` adds has a fixed width: ``expires_at`` is
+        a ``fixed32`` and an RSA signature is as long as the key's modulus.
+        """
+        return len(
+            self._routable(
+                envelope,
+                expires_at=1,
+                message_uuid=bytes(16),
+                signature=bytes((self._private_key.key_size + 7) // 8),
+            )
+        )
+
+    def _routable(
+        self, envelope: bytes, expires_at: int, message_uuid: bytes, signature: bytes
+    ) -> bytes:
         routable = signed_message_pb2.RoutableMessage()
         routable.to_destination.domain = signed_message_pb2.DOMAIN_ENERGY_DEVICE
         routable.protobuf_message_as_bytes = envelope
-        routable.uuid = message_uuid if message_uuid is not None else uuid.uuid4().bytes
+        routable.uuid = message_uuid
         routable.signature_data.signer_identity.public_key = self.public_key_der
         routable.signature_data.rsa_data.expires_at = expires_at
         routable.signature_data.rsa_data.signature = signature

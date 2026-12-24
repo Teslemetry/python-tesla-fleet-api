@@ -6,6 +6,7 @@ import pytest
 
 from tesla_fleet_api.tesla.powerwall.exceptions import (
     PowerwallAuthenticationError,
+    PowerwallCertificateError,
     PowerwallCommandError,
     PowerwallConnectionError,
     PowerwallNotSupportedError,
@@ -19,6 +20,7 @@ from tesla_fleet_api.tesla.powerwall.exceptions import (
         PowerwallConnectionError("unreachable"),
         PowerwallRateLimitError("429"),
         PowerwallAuthenticationError("401"),
+        PowerwallCertificateError("192.168.91.1", "aa" * 32, "bb" * 32),
     ],
 )
 def test_local_path_failures_are_failover_safe(exc: Exception) -> None:

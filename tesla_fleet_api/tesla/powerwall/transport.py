@@ -17,6 +17,7 @@ import asyncio
 import gzip
 import logging
 import re
+from collections.abc import AsyncIterator
 from contextlib import suppress
 from typing import Any, Final, cast
 
@@ -28,6 +29,7 @@ from tesla_protocol.energy_device import signed_message_pb2
 from ..energy_signing import EnergyDeviceSigner
 from .exceptions import (
     PowerwallAuthenticationError,
+    PowerwallCertificateError,
     PowerwallConnectionError,
     PowerwallEmptyReplyError,
     PowerwallFaultError,
@@ -87,13 +89,31 @@ class V1rTransport:
         session: aiohttp.ClientSession,
         timeout: float = 5.0,
         legacy_gateway: bool = False,
+        certificate_digest: bytes | None = None,
     ) -> None:
+        """Create a transport.
+
+        ``certificate_digest`` is the SHA-256 of the only DER certificate to
+        accept; None accepts any.
+        """
         self._host = host
         # Early Gateway 1 (Powerwall 2) units reject the truncated password
         # and need the full value.
         self._password = password if legacy_gateway else _customer_password(password)
         self._session = session
         self._timeout = aiohttp.ClientTimeout(total=timeout)
+        # aiohttp compares a Fingerprint after the handshake and before it writes
+        # any request byte. Its connection pool keys on this object's identity,
+        # so one instance serves every request, and a connection opened without
+        # the check is never reused for a checked one.
+        self._fingerprint = (
+            None
+            if certificate_digest is None
+            else aiohttp.Fingerprint(certificate_digest)
+        )
+        self._ssl: aiohttp.Fingerprint | bool = self._fingerprint or False
+        # A redirect could lead to plain HTTP, where no certificate is checked.
+        self._allow_redirects = self._fingerprint is None
         self._token: str | None = None
         self._token_lock = asyncio.Lock()
         self._signer = EnergyDeviceSigner(
@@ -125,7 +145,11 @@ class V1rTransport:
         }
         try:
             async with self._session.post(
-                url, json=payload, ssl=False, timeout=self._timeout
+                url,
+                json=payload,
+                ssl=self._ssl,
+                allow_redirects=self._allow_redirects,
+                timeout=self._timeout,
             ) as resp:
                 if resp.status in (401, 403):
                     raise PowerwallAuthenticationError(
@@ -141,6 +165,8 @@ class V1rTransport:
                         f"Login failed ({resp.status}): {body[:200]}"
                     )
                 data = await resp.json()
+        except aiohttp.ServerFingerprintMismatch as err:
+            raise self._certificate_error(err) from err
         except aiohttp.ClientError as err:
             raise PowerwallConnectionError(f"Login transport error: {err}") from err
         except TimeoutError as err:
@@ -179,9 +205,17 @@ class V1rTransport:
         `envelope_bytes` is a serialized inner protobuf — a
         ``transport_pb2.MessageEnvelope``.
         """
-        payload = await self._build_signed_request(envelope_bytes, din)
         url = f"https://{self._host}/tedapi/v1r"
         headers = {"Content-Type": "application/octet-stream"}
+        payload: bytes | AsyncIterator[bytes]
+        if self._fingerprint is None:
+            payload = await self._build_signed_request(envelope_bytes, din)
+        else:
+            # aiohttp starts reading the body only once it holds a connection
+            # whose certificate matched, so a refused one gets nothing signed.
+            # The explicit length keeps the request from being sent chunked.
+            payload = self._sign_when_sent(envelope_bytes, din)
+            headers["Content-Length"] = str(self._signer.signed_size(envelope_bytes))
 
         content = await self._post_octets(url, payload, headers)
 
@@ -269,7 +303,11 @@ class V1rTransport:
             headers = {"Authorization": f"Bearer {token}"}
             try:
                 async with self._session.get(
-                    url, headers=headers, ssl=False, timeout=self._timeout
+                    url,
+                    headers=headers,
+                    ssl=self._ssl,
+                    allow_redirects=self._allow_redirects,
+                    timeout=self._timeout,
                 ) as resp:
                     if resp.status in (401, 403) and attempt == 0:
                         token = await self._refresh_token()
@@ -287,6 +325,8 @@ class V1rTransport:
                         return await resp.json(content_type=None)
                     body: bytes = await resp.read()
                     return _decompress(body)
+            except aiohttp.ServerFingerprintMismatch as err:
+                raise self._certificate_error(err) from err
             except aiohttp.ClientError as err:
                 raise PowerwallConnectionError(
                     f"GET {path} transport error: {err}"
@@ -298,14 +338,22 @@ class V1rTransport:
         )
 
     async def _post_octets(
-        self, url: str, payload: bytes, headers: dict[str, str]
+        self,
+        url: str,
+        payload: bytes | AsyncIterator[bytes],
+        headers: dict[str, str],
     ) -> bytes:
         # v1r POSTs do *not* carry the bearer token — the body itself is RSA
         # signed. We still surface 401/403 distinctly in case the gateway
         # changes that contract in the future.
         try:
             async with self._session.post(
-                url, data=payload, headers=headers, ssl=False, timeout=self._timeout
+                url,
+                data=payload,
+                headers=headers,
+                ssl=self._ssl,
+                allow_redirects=self._allow_redirects,
+                timeout=self._timeout,
             ) as resp:
                 if resp.status in (401, 403):
                     raise PowerwallAuthenticationError(
@@ -321,12 +369,26 @@ class V1rTransport:
                     )
                 body: bytes = await resp.read()
                 return _decompress(body)
+        except aiohttp.ServerFingerprintMismatch as err:
+            raise self._certificate_error(err) from err
         except aiohttp.ClientError as err:
             raise PowerwallConnectionError(
                 f"v1r POST transport error: {err}"
             ) from err
         except TimeoutError as err:
             raise PowerwallConnectionError("v1r POST timed out") from err
+
+    def _certificate_error(
+        self, err: aiohttp.ServerFingerprintMismatch
+    ) -> PowerwallCertificateError:
+        return PowerwallCertificateError(
+            self._host, err.expected.hex(), err.got.hex()
+        )
+
+    async def _sign_when_sent(
+        self, envelope_bytes: bytes, din: str
+    ) -> AsyncIterator[bytes]:
+        yield await self._build_signed_request(envelope_bytes, din)
 
     async def _build_signed_request(self, envelope_bytes: bytes, din: str) -> bytes:
         """Wrap `envelope_bytes` in a signed RoutableMessage and serialize it.

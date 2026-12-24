@@ -124,6 +124,76 @@ gateway's LAN IP over the cloud with
 interface (or `None` when it reports no address) - see
 [Teslemetry](teslemetry.md#energy-site-gateway-address).
 
+### Validate the gateway's certificate
+
+`PowerwallClient` accepts any TLS certificate by default, because the gateway's
+certificate is self-signed. Set `validate_certificate=True` to accept only the
+certificate your app remembered at pairing. The library stores nothing: your app
+keeps the fingerprint and passes it to every client it creates.
+
+```python
+from tesla_fleet_api.tesla.powerwall import (
+    PowerwallCertificateError,
+    PowerwallClient,
+    get_certificate_fingerprint,
+)
+
+HOST = "192.168.91.1"
+
+async def remember_certificate(password: str, pem: bytes, cloud_din: str) -> str:
+    """Run once while pairing, and store the result."""
+    fingerprint = await get_certificate_fingerprint(HOST)
+    async with PowerwallClient(
+        host=HOST,
+        gateway_password=password,
+        rsa_private_key_pem=pem,
+        validate_certificate=True,
+        certificate_fingerprint=fingerprint,
+    ) as client:
+        if await client.connect() != cloud_din:
+            raise ValueError("This is not the gateway being paired")
+    return fingerprint
+
+async def read_charge(password: str, pem: bytes, fingerprint: str) -> float | None:
+    async with PowerwallClient(
+        host=HOST,
+        gateway_password=password,
+        rsa_private_key_pem=pem,
+        validate_certificate=True,
+        certificate_fingerprint=fingerprint,
+    ) as client:
+        try:
+            return await client.get_battery_soe()
+        except PowerwallCertificateError:
+            return None  # offer the owner pairing again
+```
+
+- **What is checked**: every new connection, before the password, a token or a
+  signed message is sent. Only the fingerprint is compared, not the issuer, host
+  name or expiry. Redirects are not followed.
+- **The fingerprint** is the SHA-256 of the DER certificate as 64 hex digits.
+  Colons and upper case are accepted.
+- **Pairing is trusted**: `get_certificate_fingerprint()` returns the certificate
+  of whatever device is at that address, so pair on a network you trust.
+- **A different certificate** raises `PowerwallCertificateError` with `host`,
+  `expected` and `presented`. Offer pairing again, and replace the stored
+  fingerprint only once the owner confirms. The address may also have moved to
+  another device, so look the gateway's address up first.
+- **Behind a router**, the error fails over to the cloud, which hides it when the
+  cloud succeeds. Watch `on_result`, or read directly from the local client, for
+  example with `get_battery_soe()`. `connect()` contacts the gateway only until it
+  first succeeds, so it does not notice a later change. If your own
+  `health` check can skip the local client, look for `PowerwallCertificateError`
+  in that check, because `on_result` is not called for a skipped client.
+- **Misconfiguration** raises `ValueError`: validating without a well-formed
+  fingerprint, or passing a fingerprint with `validate_certificate` left out. Pass
+  `validate_certificate=False` to keep a stored fingerprint unused.
+- **Use the gateway's IP address.** A host name with several addresses can report
+  a connection error instead, and HTTPS proxies are not supported while validating.
+
+Whether a gateway keeps the same certificate across restarts and firmware updates
+is not known. If it changes, the client refuses the gateway until it is paired again.
+
 ## 4. Wait for the key to be paired
 
 The gateway takes registration (step 2) and physical confirmation as two
@@ -259,7 +329,8 @@ fails over to the cloud only if `is_failover_safe()` accepts it: an `OSError`,
 `aiohttp.ClientConnectionError`, `NotImplementedError`, or an exception class
 with `failover_safe = True`. The Powerwall exception classes subclass
 `Exception` directly, not `TeslaFleetError`; `PowerwallConnectionError`,
-`PowerwallRateLimitError` and `PowerwallAuthenticationError` set
+`PowerwallRateLimitError`, `PowerwallAuthenticationError` and
+`PowerwallCertificateError` set
 `failover_safe = True`, so they fail over. A command the gateway answered and
 rejected is not sent to the cloud, because the cloud sends it to the same
 gateway. See [the README's

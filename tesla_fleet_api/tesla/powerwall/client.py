@@ -46,6 +46,7 @@ from ...const import EnergyIslandMode
 from ...exceptions import InvalidResponse
 from ..island import island_mode_rejection
 from . import queries
+from .certificate import parse_fingerprint
 from .exceptions import (
     PowerwallCommandError,
     PowerwallEmptyReplyError,
@@ -186,6 +187,8 @@ class PowerwallClient:
         rsa_private_key_pem: bytes,
         session: aiohttp.ClientSession | None = None,
         timeout: float = 5.0,
+        validate_certificate: bool | None = None,
+        certificate_fingerprint: str | None = None,
         _legacy_gateway: bool = False,
     ) -> None:
         """Create a client.
@@ -194,7 +197,29 @@ class PowerwallClient:
         value used to join the Powerwall's own AP). The gateway's local
         login only accepts the last 5 characters of it; that truncation is
         applied automatically, so pass the full password here.
+
+        ``validate_certificate=True`` accepts only the certificate whose
+        SHA-256 fingerprint is ``certificate_fingerprint``, as returned by
+        :func:`get_certificate_fingerprint` at pairing. Any other raises
+        :class:`PowerwallCertificateError` before the password or a signed
+        message is sent. By default any certificate is accepted.
+
+        Raises :class:`ValueError` when validating without a well-formed
+        fingerprint, or when a fingerprint is passed with
+        ``validate_certificate`` left out. Pass ``False`` to keep a stored
+        fingerprint unused.
         """
+        if validate_certificate and certificate_fingerprint is None:
+            raise ValueError("validate_certificate needs a certificate_fingerprint")
+        if validate_certificate is None and certificate_fingerprint is not None:
+            raise ValueError(
+                "certificate_fingerprint has no effect without validate_certificate"
+            )
+        certificate_digest = (
+            parse_fingerprint(certificate_fingerprint)
+            if validate_certificate and certificate_fingerprint is not None
+            else None
+        )
         self._owns_session = session is None
         self._session = session or aiohttp.ClientSession()
         self._transport = V1rTransport(
@@ -204,6 +229,7 @@ class PowerwallClient:
             session=self._session,
             timeout=timeout,
             legacy_gateway=_legacy_gateway,
+            certificate_digest=certificate_digest,
         )
         self._din: str | None = None
         self._connect_lock = asyncio.Lock()
@@ -223,6 +249,8 @@ class PowerwallClient:
         rsa_private_key_pem: bytes,
         session: aiohttp.ClientSession | None = None,
         timeout: float = 5.0,
+        validate_certificate: bool | None = None,
+        certificate_fingerprint: str | None = None,
     ) -> PowerwallClient:
         """Create a client for a Backup Gateway 1 (Powerwall 2) unit.
 
@@ -239,6 +267,8 @@ class PowerwallClient:
             rsa_private_key_pem=rsa_private_key_pem,
             session=session,
             timeout=timeout,
+            validate_certificate=validate_certificate,
+            certificate_fingerprint=certificate_fingerprint,
             _legacy_gateway=True,
         )
 
