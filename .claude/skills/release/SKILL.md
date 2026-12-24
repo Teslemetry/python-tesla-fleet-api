@@ -26,7 +26,7 @@ PR is the publish approval, so get that approval before you push the tag.
    uv run ruff check tesla_fleet_api tests
    uv run pyright tesla_fleet_api
    uv run pytest tests -q
-   uv build && uvx twine check dist/*
+   uv build && uvx twine@7.0.0 check dist/*
    ```
 5. Commit only those three files as `Bump version to X.Y.Z`, open the PR and
    get it merged to `main`.

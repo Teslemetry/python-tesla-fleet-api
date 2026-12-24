@@ -2,6 +2,9 @@ version = 1
 revision = 5
 requires-python = ">=3.13"
 
+[manifest]
+build-constraints = [{ name = "setuptools", specifier = "==84.2.1" }]
+
 [[package]]
 name = "aiofiles"
 version = "25.1.0"
