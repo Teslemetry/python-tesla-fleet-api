@@ -27,6 +27,29 @@ class PowerwallAuthenticationError(PowerwallError):
     failover_safe = True
 
 
+class PowerwallCertificateError(PowerwallError):
+    """The gateway's certificate is not the one remembered at pairing.
+
+    Raised only when the client validates the certificate. The refused request
+    was not sent. ``expected`` and ``presented`` are SHA-256 fingerprints as 64
+    lowercase hex digits; ``presented`` is None when the peer showed no
+    certificate.
+    """
+
+    # The refused request never left this process, so another backend can run
+    # it without executing it twice.
+    failover_safe = True
+
+    def __init__(self, host: str, expected: str, presented: str | None) -> None:
+        self.host = host
+        self.expected = expected
+        self.presented = presented
+        super().__init__(
+            f"The certificate presented by {host} is not the one remembered at "
+            f"pairing (expected {expected}, got {presented or 'none'})"
+        )
+
+
 class PowerwallRateLimitError(PowerwallError):
     """The Powerwall returned 429/503 — back off before retrying."""
 

@@ -16,6 +16,7 @@ from .authorized_clients import (
     AuthorizedClientState,
     AuthorizedVerificationType,
 )
+from .certificate import get_certificate_fingerprint
 from .client import (
     DEFAULT_GATEWAY_HOST,
     GRID_EXPORT_RULES,
@@ -75,6 +76,7 @@ from .energysite import (
 )
 from .exceptions import (
     PowerwallAuthenticationError,
+    PowerwallCertificateError,
     PowerwallCommandError,
     PowerwallConnectionError,
     PowerwallEmptyReplyError,
@@ -135,6 +137,7 @@ __all__ = [
     "ManualBackupInfo",
     "PowerLocation",
     "PowerwallAuthenticationError",
+    "PowerwallCertificateError",
     "PowerwallClient",
     "PowerwallCommandError",
     "PowerwallConnectionError",
@@ -163,6 +166,7 @@ __all__ = [
     "component_signal",
     "current_power",
     "gateway_firmware",
+    "get_certificate_fingerprint",
     "islander_frequency",
     "islander_voltage",
     "is_legacy_gateway",
