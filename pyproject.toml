@@ -33,6 +33,10 @@ dependencies = [
 [dependency-groups]
 dev = ["pyright>=1.1.399", "pytest>=8.0", "ruff>=0.14"]
 
+[tool.uv]
+# Not in build-system.requires: an exact pin there would bind anyone building the sdist.
+build-constraint-dependencies = ["setuptools==84.2.1"]
+
 [tool.setuptools.packages.find]
 include = ["tesla_fleet_api*"]
 
