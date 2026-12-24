@@ -18,8 +18,12 @@ CALIBRATION_DISCHARGE_WATTS: Final = 1000
 CALIBRATION_DISCHARGE_SECONDS: Final = 180
 """How long that discharge must last."""
 
-CALIBRATION_MAX_GAP_SECONDS: Final = 60
-"""The longest time between two discharge readings that still counts as one discharge."""
+CALIBRATION_MAX_GAP_SECONDS: Final = 75
+"""The longest time between two discharge readings that still counts as one discharge.
+
+With a reading every 30 seconds this allows one missed reading, late replies
+included, and ends on two.
+"""
 
 CALIBRATION_CLEAR_READINGS: Final = 2
 """Consecutive alert lists that must omit an alert before it stops counting as listed."""

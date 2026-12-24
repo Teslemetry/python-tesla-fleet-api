@@ -468,7 +468,7 @@ async def poll() -> CalibrationState | None:
   postponed or already finished, because the alert can stay for days.
 - `LIKELY_RUNNING`: `BatteryCalibration` is listed, or `CalibrationRequested` is
   listed and the battery has put out at least 1000 W more than the home uses for
-  180 seconds. One reading below 1000 W, or more than 60 seconds without a
+  180 seconds. One reading below 1000 W, or more than 75 seconds without a
   reading that meets it, returns to `REQUESTED` and starts the 180 seconds again.
 - `None`: the reading has no alert list, so the state is unknown.
 
@@ -477,8 +477,9 @@ another reason while the alert is listed looks the same, and a site that cannot
 export may calibrate without it. No state is an early warning: the alert can
 first appear as the discharge begins.
 
-Poll at least once a minute; with a longer interval the discharge is never
-recognised.
+Poll every 30 seconds or faster, so that one missed reading does not start the
+180 seconds again. With more than 75 seconds between readings the discharge is
+never recognised.
 
 ## See also
 

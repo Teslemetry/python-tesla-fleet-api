@@ -167,25 +167,34 @@ def test_unusable_power_neither_proves_nor_ends_the_discharge(
     assert tracker.update(unusable, 200) is LIKELY_RUNNING
 
 
-def test_unusable_power_for_more_than_60_seconds_ends_likely_running() -> None:
+def test_unusable_power_for_more_than_75_seconds_ends_likely_running() -> None:
     tracker = CalibrationTracker()
     discharge(tracker, 0, 180)
     unusable = reading(CALIBRATION, battery=None)
-    assert tracker.update(unusable, 240) is LIKELY_RUNNING
-    assert tracker.update(unusable, 241) is REQUESTED
+    assert tracker.update(unusable, 255) is LIKELY_RUNNING
+    assert tracker.update(unusable, 256) is REQUESTED
 
 
-def test_missed_polls_up_to_60_seconds_keep_the_discharge() -> None:
+def test_missed_polls_up_to_75_seconds_keep_the_discharge() -> None:
     tracker = CalibrationTracker()
     exporting = reading(CALIBRATION, EXPORTING_W)
-    states = [tracker.update(exporting, now) for now in (0, 60, 120, 180, 240)]
+    states = [tracker.update(exporting, now) for now in (0, 75, 150, 225, 300)]
     assert states == [REQUESTED] * 3 + [LIKELY_RUNNING] * 2
 
 
-def test_missed_polls_over_60_seconds_restart_the_180_seconds() -> None:
+def test_missed_polls_over_75_seconds_restart_the_180_seconds() -> None:
     tracker = CalibrationTracker()
     discharge(tracker, 0, 180)
-    assert discharge(tracker, 241, 421) == [REQUESTED] * 18 + [LIKELY_RUNNING]
+    assert discharge(tracker, 256, 436) == [REQUESTED] * 18 + [LIKELY_RUNNING]
+
+
+def test_30_second_polling_tolerates_one_missed_read_but_not_two() -> None:
+    """A failed read plus a slow reply puts just over 60 seconds between readings."""
+    tracker = CalibrationTracker()
+    exporting = reading(CALIBRATION, EXPORTING_W)
+    times = (0, 30, 60, 90, 120, 150, 180, 242, 332)
+    states = [tracker.update(exporting, now) for now in times]
+    assert states == [REQUESTED] * 6 + [LIKELY_RUNNING] * 2 + [REQUESTED]
 
 
 def test_reading_without_a_list_keeps_the_discharge() -> None:
