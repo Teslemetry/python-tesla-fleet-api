@@ -440,8 +440,9 @@ else:
 - `UNAVAILABLE` is no longer returned; the enum member is kept for
   compatibility.
 - Firmware that is missing or does not parse is treated as 27.2.0 or later, so
-  it never picks `LOCAL`. A trailing git hash (`"27.2.0 ce38fd36"`) is ignored,
-  so the cloud `site_info` `version` works as input too.
+  it never picks `LOCAL`. Suffix parts such as `-mp` or `-o-11-1` and a
+  trailing git hash (`"27.2.0-mp ce38fd36"`) are ignored, so the cloud
+  `site_info` `version` works as input too.
 - `CLOUD` also needs the cloud key paired with the gateway; the selector does
   not check that.
 

@@ -18,9 +18,41 @@ from tesla_fleet_api.tesla.powerwall import (
 LOCAL = DispatchRoute.LOCAL
 CLOUD = DispatchRoute.CLOUD
 
-BELOW = ["27.1.9", "27.1", "26.26.4", "27.1.0 ce38fd36", "9.99.99"]
-AT_OR_ABOVE = ["27.2.0", "27.2", "27.2.0 ce38fd36", "27.2.1", "27.10.0", "28.0.0"]
-UNKNOWN: list[Any] = [None, "", "   ", "Unknown", "27.x", "v27.1.0", "27..1", 27.1]
+# Suffixed versions are ones gateways report. hass-teslemetry issue 445: a paired
+# Powerwall on "26.34.3-mp" had its dispatch sent to the cloud.
+BELOW = [
+    "27.1.9",
+    "27.1",
+    "26.26.4",
+    "27.1.0 ce38fd36",
+    "9.99.99",
+    "26.34.3-mp 02dffdf7",
+    "26.42.2-o-11-1",
+    "24.12.6-PW3-AFCI",
+]
+AT_OR_ABOVE = [
+    "27.2.0",
+    "27.2",
+    "27.2.0 ce38fd36",
+    "27.2.1",
+    "27.10.0",
+    "28.0.0",
+    "27.2.0-mp ce38fd36",
+    "27.2.0-o-11-1",
+]
+UNKNOWN: list[Any] = [
+    None,
+    "",
+    "   ",
+    "Unknown",
+    "27.x",
+    "v27.1.0",
+    "27..1",
+    27.1,
+    "mp-26.34.3",
+    "26.34.3-",
+    "26.34.3mp",
+]
 
 
 @pytest.mark.parametrize("firmware", BELOW)
@@ -66,6 +98,12 @@ def test_reasons_name_the_firmware_and_cause() -> None:
         "no local pairing"
         in select_dispatch_route(
             "27.1.0", locally_paired=False, remote_service_enabled=None
+        ).reason
+    )
+    assert (
+        "firmware 27.2.0 blocks local"
+        in select_dispatch_route(
+            "27.2.0-mp ce38fd36", locally_paired=True, remote_service_enabled=None
         ).reason
     )
     assert (

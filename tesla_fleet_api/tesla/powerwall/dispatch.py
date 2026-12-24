@@ -22,7 +22,7 @@ from .models import ControllerPayload, FirmwareDetails
 LOCAL_DISPATCH_BLOCKED_FIRMWARE: Final = "27.2.0"
 """The first gateway firmware that refuses local battery dispatch."""
 
-_FIRMWARE_VERSION: Final = re.compile(r"\d+(\.\d+)*")
+_FIRMWARE_VERSION: Final = re.compile(r"\d+(\.\d+)*(-[0-9A-Za-z]+)*")
 
 
 class DispatchRoute(StrEnum):
@@ -58,13 +58,13 @@ class RemoteService:
 
 
 def _firmware_version(firmware: str | None) -> str | None:
-    """Return the dotted version from a firmware string such as ``"27.2.0 ce38fd36"``."""
+    """Return the dotted version from a firmware string such as ``"27.2.0-mp ce38fd36"``."""
     if not isinstance(firmware, str):
         return None
     parts = firmware.split()
     if not parts or not _FIRMWARE_VERSION.fullmatch(parts[0]):
         return None
-    return parts[0]
+    return parts[0].split("-", 1)[0]
 
 
 def select_dispatch_route(
@@ -75,9 +75,10 @@ def select_dispatch_route(
 ) -> DispatchRouteDecision:
     """Choose whether to dispatch the battery locally or through the cloud.
 
-    ``firmware`` is the gateway firmware version. A trailing git hash
-    (``"27.2.0 ce38fd36"``) is ignored. ``locally_paired`` is True when the
-    caller has a key paired with the gateway for local control.
+    ``firmware`` is the gateway firmware version. Suffix parts and a
+    trailing git hash (``"27.2.0-mp ce38fd36"``) are ignored.
+    ``locally_paired`` is True when the caller has a key paired with the
+    gateway for local control.
     ``remote_service_enabled`` is the gateway's Remote Services state, or None
     when the caller cannot read it. It is informational: it changes the reason,
     never the route.
