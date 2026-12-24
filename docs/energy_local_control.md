@@ -446,6 +446,40 @@ else:
 - `CLOUD` also needs the cloud key paired with the gateway; the selector does
   not check that.
 
+## 7. Follow battery calibration
+
+`CalibrationTracker` turns successive `get_status()` readings into a
+`CalibrationState`. Keep one tracker per gateway and call `update()` once for
+each successful reading, never for a failed one:
+
+```python
+from tesla_fleet_api.tesla.powerwall import CalibrationState, CalibrationTracker
+
+tracker = CalibrationTracker()
+
+async def poll() -> CalibrationState | None:
+    return tracker.update(await powerwall_client.get_status())
+```
+
+- `NOT_REQUESTED`: the gateway lists neither `CalibrationRequested` nor
+  `BatteryCalibration`. An alert that was listed must be missing from 2
+  consecutive alert lists before it stops counting.
+- `REQUESTED`: `CalibrationRequested` is listed. The calibration may be
+  postponed or already finished, because the alert can stay for days.
+- `LIKELY_RUNNING`: `BatteryCalibration` is listed, or `CalibrationRequested` is
+  listed and the battery has put out at least 1000 W more than the home uses for
+  180 seconds. One reading below 1000 W, or more than 60 seconds without a
+  reading that meets it, returns to `REQUESTED` and starts the 180 seconds again.
+- `None`: the reading has no alert list, so the state is unknown.
+
+`LIKELY_RUNNING` is a guess from battery power. Exporting from the battery for
+another reason while the alert is listed looks the same, and a site that cannot
+export may calibrate without it. No state is an early warning: the alert can
+first appear as the discharge begins.
+
+Poll at least once a minute; with a longer interval the discharge is never
+recognised.
+
 ## See also
 
 - [Fleet API for Energy Sites](fleet_api_energy_sites.md) - the cloud

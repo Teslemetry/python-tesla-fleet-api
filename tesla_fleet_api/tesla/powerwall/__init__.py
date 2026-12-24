@@ -16,6 +16,7 @@ from .authorized_clients import (
     AuthorizedClientState,
     AuthorizedVerificationType,
 )
+from .calibration import CalibrationState, CalibrationTracker
 from .certificate import get_certificate_fingerprint
 from .client import (
     DEFAULT_GATEWAY_HOST,
@@ -124,6 +125,8 @@ __all__ = [
     "BatteryRole",
     "BatteryUnit",
     "BatteryUnitReadings",
+    "CalibrationState",
+    "CalibrationTracker",
     "ComponentsPayload",
     "ConfigPayload",
     "ControllableDeviceProgram",
