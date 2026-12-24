@@ -485,3 +485,109 @@ class TessieStreamTests(IsolatedAsyncioTestCase):
                 ),
                 cm.output,
             )
+
+    async def test_websocket_stream_reconnects_immediately_after_stable_clean_close(
+        self,
+    ) -> None:
+        """Clean CLOSE frames (1000, 1001, empty code 0) and transport EOF reconnect without sleeping."""
+        for close_mode in (aiohttp.WSCloseCode.OK, 0, "eof"):
+            with self.subTest(close_mode=close_mode):
+                closed_at: float | None = None
+                reconnected_at: float | None = None
+                first_connected = asyncio.Event()
+                reconnected = asyncio.Event()
+
+                async def ws_handler(
+                    request: web.Request,
+                    mode: int | str = close_mode,
+                    connected_ev: asyncio.Event = first_connected,
+                    reconnected_ev: asyncio.Event = reconnected,
+                ) -> web.WebSocketResponse:
+                    nonlocal closed_at, reconnected_at
+                    ws = web.WebSocketResponse()
+                    await ws.prepare(request)
+                    if closed_at is None:
+                        await connected_ev.wait()
+                        await asyncio.sleep(0.06)
+                        closed_at = asyncio.get_running_loop().time()
+                        if mode == "eof":
+                            assert request.transport is not None
+                            request.transport.close()
+                        elif mode == 0:
+                            assert ws._writer is not None
+                            await ws._writer.send_frame(b"", aiohttp.WSMsgType.CLOSE)
+                        else:
+                            await ws.close(code=int(mode))
+                    else:
+                        reconnected_at = asyncio.get_running_loop().time()
+                        reconnected_ev.set()
+                        async for _ in ws:
+                            pass
+                    return ws
+
+                server_url = await self._start_ws_server(ws_handler)
+                async with aiohttp.ClientSession() as session:
+                    stream = TessieStream(
+                        session,
+                        "tok",
+                        server=server_url,
+                        initial_backoff=1.0,
+                        max_backoff=5.0,
+                        backoff_reset_delay=0.05,
+                    )
+                    vehicle = stream.get_vehicle(self.VIN)
+                    vehicle.listen_connection(
+                        lambda connected, ev=first_connected: (
+                            ev.set() if connected else None
+                        )
+                    )
+
+                    async with stream:
+                        await asyncio.wait_for(reconnected.wait(), timeout=2.0)
+
+                    assert closed_at is not None and reconnected_at is not None
+                    self.assertLess(reconnected_at - closed_at, 0.5)
+
+    async def test_websocket_stream_backs_off_on_error_close_code(self) -> None:
+        """A non-clean CLOSE code (e.g. 1011) still waits initial_backoff even if stable."""
+        closed_at: float | None = None
+        reconnected_at: float | None = None
+        first_connected = asyncio.Event()
+        reconnected = asyncio.Event()
+
+        async def ws_handler(request: web.Request) -> web.WebSocketResponse:
+            nonlocal closed_at, reconnected_at
+            ws = web.WebSocketResponse()
+            await ws.prepare(request)
+            if closed_at is None:
+                await first_connected.wait()
+                await asyncio.sleep(0.06)
+                closed_at = asyncio.get_running_loop().time()
+                await ws.close(code=1011)
+            else:
+                reconnected_at = asyncio.get_running_loop().time()
+                reconnected.set()
+                async for _ in ws:
+                    pass
+            return ws
+
+        server_url = await self._start_ws_server(ws_handler)
+        async with aiohttp.ClientSession() as session:
+            stream = TessieStream(
+                session,
+                "tok",
+                server=server_url,
+                initial_backoff=0.2,
+                max_backoff=1.0,
+                backoff_reset_delay=0.05,
+            )
+            vehicle = stream.get_vehicle(self.VIN)
+            vehicle.listen_connection(
+                lambda connected: first_connected.set() if connected else None
+            )
+
+            async with stream:
+                await asyncio.wait_for(reconnected.wait(), timeout=2.0)
+
+            assert closed_at is not None and reconnected_at is not None
+            self.assertGreaterEqual(reconnected_at - closed_at, 0.15)
