@@ -657,9 +657,11 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
 
         ``order`` is the Tesla remote-nav order integer
         (``RemoteNavTripOrder_E``): 0 replaces the trip, 1 prepends a stop,
-        and 2 appends a stop. Named to match the
-        BLE ``Commands.navigation_gps_destination_request`` sibling so
-        ``VehicleRouter`` failover can find this method by attribute name.
+        and 2 appends a stop. ``navigation_gps_request`` and
+        ``navigation_sc_request`` use the Fleet API's numbers instead.
+        Named to match the BLE ``Commands.navigation_gps_destination_request``
+        sibling so ``VehicleRouter`` failover can find this method by
+        attribute name.
         """
         return await self._request(
             Method.POST,

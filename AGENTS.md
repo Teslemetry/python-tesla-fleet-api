@@ -78,8 +78,10 @@ the publish approval. Keep `release.yml` a plain top-level workflow, never
 - `remote_seat_heater_request`/`remote_seat_cooler_request` build protobuf
   messages from string kwargs, so pyright does not check them. Cross-check field
   names against `tesla_protocol.command.car_server_pb2`.
-- `navigation_gps_request`: pass the protobuf enum `order` as a bare int; the
-  `EnumTypeWrapper` is not callable like an `IntEnum`.
+- `navigation_gps_request`/`navigation_sc_request` take the Fleet API's trip order
+  and convert it with `nav_trip_order`; `navigation_gps_destination_request` takes
+  the protobuf's. Pass a protobuf enum as a bare int; the `EnumTypeWrapper` is not
+  callable like an `IntEnum`.
 - `legacy_vehicle_state()` (`getLegacyVehicleState`), `current_vehicle_state()`
   (`getVehicleState`) and `vehicle_state()` (VCSEC `VehicleStatus`) are three
   different messages.

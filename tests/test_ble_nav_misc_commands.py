@@ -17,9 +17,7 @@ Live-discovered bug (fixed in this PR, not a test-only find):
 ``navigation_gps_request`` called ``NavigationGpsRequest.RemoteNavTripOrder(order)``,
 treating the protobuf nested-enum wrapper as if it were a callable Python
 enum class - ``EnumTypeWrapper`` isn't callable, so every live call raised
-``TypeError`` before a message was ever sent. Fixed to pass the raw int
-``order`` directly, matching the working sibling
-``navigation_gps_destination_request``.
+``TypeError`` before a message was ever sent.
 """
 
 from tesla_protocol.command.car_server_pb2 import (
@@ -34,7 +32,7 @@ from ble_mocked_transport import (
     infotainment_action_ok_reply,
 )
 
-# Append (2), not replace (0): a non-default value proves ``order`` passes through.
+# Append, not replace: a non-default value proves ``order`` reaches the message.
 APPEND = RemoteNavTripOrder_E.RemoteNavTripOrderAppend
 
 
@@ -68,7 +66,7 @@ class NavigationGpsRequestTests(MockedBleTransportTestCase):
         vehicle, send = self.make_vehicle()
         send.return_value = infotainment_action_ok_reply()
 
-        result = await vehicle.navigation_gps_request(37.3230, -122.0322, APPEND)
+        result = await vehicle.navigation_gps_request(37.3230, -122.0322, 3)
 
         self.assertEqual(result, {"response": {"result": True, "reason": ""}})
         vehicle_action = _decode_vehicle_action(vehicle, send.await_args.args[0])
@@ -79,16 +77,19 @@ class NavigationGpsRequestTests(MockedBleTransportTestCase):
 
 
 class NavigationScRequestTests(MockedBleTransportTestCase):
-    async def test_sends_supercharger_order(self) -> None:
+    async def test_sends_supercharger_id_and_replaces_the_trip(self) -> None:
         vehicle, send = self.make_vehicle()
         send.return_value = infotainment_action_ok_reply()
 
-        result = await vehicle.navigation_sc_request(1)
+        result = await vehicle.navigation_sc_request(42)
 
         self.assertEqual(result, {"response": {"result": True, "reason": ""}})
         vehicle_action = _decode_vehicle_action(vehicle, send.await_args.args[0])
+        supercharger = vehicle_action.navigationSuperchargerRequest
+        self.assertEqual(supercharger.id, 42)
         self.assertEqual(
-            vehicle_action.navigationSuperchargerRequest.remote_nav_trip_order, 1
+            supercharger.remote_nav_trip_order,
+            RemoteNavTripOrder_E.RemoteNavTripOrderReplace,
         )
 
 

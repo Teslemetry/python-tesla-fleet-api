@@ -270,15 +270,20 @@ Signed commands include the navigation and dashcam command methods:
 
 - `navigation_request(value)`
 - `navigation_gps_request(lat, lon, order=0)`
-- `navigation_sc_request(order)`
+- `navigation_sc_request(id, order=None)`
 - `navigation_waypoints_request(waypoints)`
 - `navigation_gps_destination_request(lat, lon, destination, order)`
 - `dashcam_save_clip()`
 
-For the GPS navigation methods, `order` is the Tesla/protobuf remote-nav order
-integer (`RemoteNavTripOrder_E`): `0` replaces the trip, `1` prepends a stop,
-and `2` appends a stop. `navigation_gps_request`'s `order` defaults to `0`
-(replace) when omitted, matching the BLE path.
+For `navigation_gps_request` and `navigation_sc_request`, `order` is the Fleet
+API's trip order on every connection: `0` (unknown) and `1` replace the trip,
+`2` adds the next stop, and `3` adds the last stop. In signed and Bluetooth
+commands, omitting `order` replaces the trip, and any other value raises
+`ValueError`. `id` is the Supercharger's location id.
+
+`navigation_gps_destination_request` numbers `order` differently, as the
+protobuf `RemoteNavTripOrder_E`: `0` replaces the trip, `1` adds the next stop,
+and `2` adds the last stop.
 
 ## Honk Horn
 

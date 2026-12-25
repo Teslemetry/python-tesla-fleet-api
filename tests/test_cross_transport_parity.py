@@ -19,7 +19,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 from tesla_fleet_api.tesla.vehicle.bluetooth import VehicleBluetooth
 from tesla_fleet_api.tesla.vehicle.fleet import VehicleFleet
-from tesla_protocol.command.car_server_pb2 import Action, VehicleAction
+from tesla_protocol.command.car_server_pb2 import (
+    Action,
+    RemoteNavTripOrder_E,
+    VehicleAction,
+)
 from tesla_protocol.command.universal_message_pb2 import RoutableMessage
 
 from ble_mocked_transport import (
@@ -27,6 +31,14 @@ from ble_mocked_transport import (
     decrypt_sent_command,
     infotainment_action_ok_reply,
 )
+
+# The Fleet API's trip order numbers, and the protobuf value each one means.
+TRIP_ORDERS = {
+    0: RemoteNavTripOrder_E.RemoteNavTripOrderReplace,
+    1: RemoteNavTripOrder_E.RemoteNavTripOrderReplace,
+    2: RemoteNavTripOrder_E.RemoteNavTripOrderPrepend,
+    3: RemoteNavTripOrder_E.RemoteNavTripOrderAppend,
+}
 
 
 def _make_fleet_vehicle(vin: str) -> tuple[VehicleFleet[Any], AsyncMock]:
@@ -158,12 +170,12 @@ class ClearPinToDriveAdminParityTests(MockedBleTransportTestCase):
 
 
 class NavigationGpsRequestParityTests(MockedBleTransportTestCase):
-    """``navigation_gps_request``'s ``order`` must default identically on
-    both transports.
+    """``navigation_gps_request``'s ``order`` must mean the same on both
+    transports.
 
-    Regression: cloud's ``order`` was optional (omitted -> ``null`` on the
-    wire) while BLE's was a required int - a signature mismatch. Both now
-    default to ``0`` (``RemoteNavTripOrderReplace``) when omitted.
+    Regressions: cloud's ``order`` was optional (omitted -> ``null`` on the
+    wire) while BLE's was a required int; and BLE sent the API's number as the
+    protobuf value, so 1 replaced the trip by cloud but added a stop by BLE.
     """
 
     async def test_omitted_order_defaults_to_zero_on_both_transports(self) -> None:
@@ -181,19 +193,52 @@ class NavigationGpsRequestParityTests(MockedBleTransportTestCase):
         action = _sent_vehicle_action(ble, send)
         self.assertEqual(action.navigationGpsRequest.order, 0)
 
-    async def test_explicit_order_passes_through_unchanged_on_both_transports(
-        self,
-    ) -> None:
-        cloud, request = _make_fleet_vehicle(self.VIN)
-        await cloud.navigation_gps_request(37.3230, -122.0322, order=2)
-        assert request.await_args is not None
-        self.assertEqual(request.await_args.kwargs["json"]["order"], 2)
+    async def test_order_means_the_same_on_both_transports(self) -> None:
+        for order, trip_order in TRIP_ORDERS.items():
+            with self.subTest(order=order):
+                cloud, request = _make_fleet_vehicle(self.VIN)
+                await cloud.navigation_gps_request(37.3230, -122.0322, order=order)
+                assert request.await_args is not None
+                self.assertEqual(request.await_args.kwargs["json"]["order"], order)
 
+                ble, send = self.make_vehicle()
+                send.return_value = infotainment_action_ok_reply()
+                await ble.navigation_gps_request(37.3230, -122.0322, order=order)
+                action = _sent_vehicle_action(ble, send)
+                self.assertEqual(action.navigationGpsRequest.order, trip_order)
+
+    async def test_order_the_api_refuses_is_not_sent_over_ble(self) -> None:
         ble, send = self.make_vehicle()
         send.return_value = infotainment_action_ok_reply()
-        await ble.navigation_gps_request(37.3230, -122.0322, order=2)
-        action = _sent_vehicle_action(ble, send)
-        self.assertEqual(action.navigationGpsRequest.order, 2)
+        with self.assertRaises(ValueError):
+            await ble.navigation_gps_request(37.3230, -122.0322, order=4)
+        send.assert_not_awaited()
+
+
+class NavigationScRequestParityTests(MockedBleTransportTestCase):
+    """``navigation_sc_request`` must take the same ``id`` and ``order`` on both
+    transports.
+
+    Regression: BLE took only ``order``, so the cloud call's ``id`` raised
+    ``TypeError`` by name and was sent as the trip order by position.
+    """
+
+    async def test_id_and_order_mean_the_same_on_both_transports(self) -> None:
+        for order, trip_order in TRIP_ORDERS.items():
+            with self.subTest(order=order):
+                cloud, request = _make_fleet_vehicle(self.VIN)
+                await cloud.navigation_sc_request(id=42, order=order)
+                assert request.await_args is not None
+                self.assertEqual(
+                    request.await_args.kwargs["json"], {"id": 42, "order": order}
+                )
+
+                ble, send = self.make_vehicle()
+                send.return_value = infotainment_action_ok_reply()
+                await ble.navigation_sc_request(id=42, order=order)
+                action = _sent_vehicle_action(ble, send).navigationSuperchargerRequest
+                self.assertEqual(action.id, 42)
+                self.assertEqual(action.remote_nav_trip_order, trip_order)
 
 
 class UpcomingCalendarEntriesParityTests(MockedBleTransportTestCase):
