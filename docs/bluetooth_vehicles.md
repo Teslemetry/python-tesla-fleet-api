@@ -450,9 +450,9 @@ otherwise.
 
 `add_charge_schedule()` and `add_precondition_schedule()` take `days_of_week`
 as a bitmask (Sunday 1 to Saturday 64) or comma-joined day names such as
-`"monday,tuesday"`. Without an `id`, a signed command gives the new schedule the
-current time in milliseconds as its `id`; pass an existing `id` to modify that
-schedule.
+`"monday,tuesday"`. Without an `id`, a signed command gives the new schedule its
+own `id`, based on the current time in milliseconds; pass an existing `id` to
+modify that schedule.
 
 `charge_standard()` is not treated as a no-op by all vehicles: if the current
 charge limit already equals `charge_limit_soc_std`, the vehicle may reject the

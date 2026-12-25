@@ -314,13 +314,6 @@ def days_of_week_mask(days_of_week: str | int) -> int:
     return mask
 
 
-def new_schedule_id() -> int:
-    """Return the current time in milliseconds, for a schedule added without an id."""
-    # An unset proto id reaches the vehicle as 0, so every new schedule would
-    # share one id.
-    return time.time_ns() // 1_000_000
-
-
 def vcsec_command_name(command: UnsignedMessage) -> str:
     """Derive a short debug-log command name from a VCSEC UnsignedMessage's populated field."""
     field = command.WhichOneof("sub_message")
@@ -524,6 +517,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
     _transport_name: ClassVar[str]
     _handshake_attempts: ClassVar[int] = 3
     _handshake_retry_interval: ClassVar[float] = 1.0
+    _last_schedule_id: int = 0
 
     def __init__(
         self,
@@ -2382,6 +2376,15 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             )
         )
 
+    def _new_schedule_id(self) -> int:
+        """Return the current time in milliseconds, or the next unused id after it."""
+        # An unset proto id reaches the vehicle as 0, and concurrent adds can
+        # share a millisecond; either would give two schedules one id.
+        self._last_schedule_id = max(
+            time.time_ns() // 1_000_000, self._last_schedule_id + 1
+        )
+        return self._last_schedule_id
+
     async def add_charge_schedule(
         self,
         days_of_week: str | int,
@@ -2411,7 +2414,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             schedule.end_time = end_time
         if one_time is not None:
             schedule.one_time = one_time
-        schedule.id = new_schedule_id() if id is None else id
+        schedule.id = self._new_schedule_id() if id is None else id
         if name is not None:
             schedule.name = name
         return await self._sendInfotainment(
@@ -2449,7 +2452,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
         if one_time is not None:
             schedule.one_time = one_time
-        schedule.id = new_schedule_id() if id is None else id
+        schedule.id = self._new_schedule_id() if id is None else id
         if name is not None:
             schedule.name = name
         return await self._sendInfotainment(

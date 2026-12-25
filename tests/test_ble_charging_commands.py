@@ -27,7 +27,9 @@ plugged in throughout) per-command status:
   re-engage without a physical reseat) and ship mocked-transport-only below.
 """
 
+import asyncio
 import time
+from unittest.mock import patch
 
 from tesla_protocol.command.car_server_pb2 import Action
 from tesla_protocol.command.common_pb2 import (
@@ -420,6 +422,41 @@ class PreconditionScheduleTests(MockedBleTransportTestCase):
         self.assertFalse(batch.home)
         self.assertTrue(batch.work)
         self.assertFalse(batch.other)
+
+
+class NewScheduleIdTests(MockedBleTransportTestCase):
+    async def test_schedules_added_in_the_same_millisecond_get_their_own_ids(
+        self,
+    ) -> None:
+        """Each new schedule needs its own id: a shared one modifies the other."""
+        vehicle, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+
+        with patch("time.time_ns", return_value=1_798_172_926_661_000_000):
+            await asyncio.gather(
+                vehicle.add_charge_schedule(127, True, -27.5, 153.0, start_time=60),
+                vehicle.add_charge_schedule(127, True, -27.5, 153.0, start_time=1200),
+                vehicle.add_precondition_schedule(127, True, -27.5, 153.0, 450),
+                vehicle.add_precondition_schedule(127, True, -27.5, 153.0, 900),
+            )
+
+        actions = [
+            _decode_vehicle_action(vehicle, call.args[0])
+            for call in send.await_args_list
+        ]
+        ids = [
+            action.addChargeScheduleAction.id or action.addPreconditionScheduleAction.id
+            for action in actions
+        ]
+        self.assertCountEqual(
+            ids,
+            [
+                1_798_172_926_661,
+                1_798_172_926_662,
+                1_798_172_926_663,
+                1_798_172_926_664,
+            ],
+        )
 
 
 class ChargePortDoorTests(MockedBleTransportTestCase):
