@@ -1622,21 +1622,19 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             )
         )
 
-    async def navigation_sc_request(
-        self, id: int, order: int | None = None
-    ) -> dict[str, Any]:
+    async def navigation_sc_request(self, id: int, order: int = 0) -> dict[str, Any]:
         """Start navigation to the Supercharger with location ``id``.
 
         ``order`` is the Fleet API's trip order: 0 (unknown) and 1 replace the
-        trip, 2 adds the next stop and 3 adds the last stop. Omitting it
-        replaces the trip, and any other value raises ``ValueError``.
+        trip, 2 adds the next stop and 3 adds the last stop. Any other value
+        raises ``ValueError``.
         """
         return await self._sendInfotainment(
             Action(
                 vehicleAction=VehicleAction(
                     navigationSuperchargerRequest=NavigationSuperchargerRequest(
                         id=id,
-                        remote_nav_trip_order=nav_trip_order(order or 0),
+                        remote_nav_trip_order=nav_trip_order(order),
                     )
                 )
             )

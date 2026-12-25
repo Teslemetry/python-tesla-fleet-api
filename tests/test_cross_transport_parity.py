@@ -220,8 +220,25 @@ class NavigationScRequestParityTests(MockedBleTransportTestCase):
     transports.
 
     Regression: BLE took only ``order``, so the cloud call's ``id`` raised
-    ``TypeError`` by name and was sent as the trip order by position.
+    ``TypeError`` by name and was sent as the trip order by position; and an
+    omitted ``order`` went to the cloud as ``null``, outside the API's 0 to 3.
     """
+
+    async def test_omitted_order_replaces_the_trip_on_both_transports(self) -> None:
+        cloud, request = _make_fleet_vehicle(self.VIN)
+        await cloud.navigation_sc_request(42)
+        assert request.await_args is not None
+        self.assertEqual(request.await_args.kwargs["json"], {"id": 42, "order": 0})
+
+        ble, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+        await ble.navigation_sc_request(42)
+        action = _sent_vehicle_action(ble, send).navigationSuperchargerRequest
+        self.assertEqual(action.id, 42)
+        self.assertEqual(
+            action.remote_nav_trip_order,
+            RemoteNavTripOrder_E.RemoteNavTripOrderReplace,
+        )
 
     async def test_id_and_order_mean_the_same_on_both_transports(self) -> None:
         for order, trip_order in TRIP_ORDERS.items():

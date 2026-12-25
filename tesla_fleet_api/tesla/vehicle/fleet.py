@@ -232,9 +232,7 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             },
         )
 
-    async def navigation_sc_request(
-        self, id: int, order: int | None = None
-    ) -> dict[str, Any]:
+    async def navigation_sc_request(self, id: int, order: int = 0) -> dict[str, Any]:
         """Send a navigation request to a Tesla supercharger (and if applicable begin preconditioning).
 
         ``order`` is the Fleet API's trip order: 0 (unknown) and 1 replace the
