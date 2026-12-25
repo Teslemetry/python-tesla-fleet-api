@@ -27,6 +27,8 @@ plugged in throughout) per-command status:
   re-engage without a physical reseat) and ship mocked-transport-only below.
 """
 
+import time
+
 from tesla_protocol.command.car_server_pb2 import Action
 from tesla_protocol.command.common_pb2 import (
     OffPeakChargingTimes,
@@ -298,6 +300,23 @@ class ChargeScheduleTests(MockedBleTransportTestCase):
                 days_of_week=1, enabled=True, lat=0.0, lon=0.0
             )
 
+    async def test_add_charge_schedule_without_id_uses_current_milliseconds(
+        self,
+    ) -> None:
+        """Bug fix: a schedule added without an id was sent with id 0."""
+        vehicle, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+
+        before = time.time_ns() // 1_000_000
+        await vehicle.add_charge_schedule(
+            days_of_week=127, enabled=True, lat=-27.5, lon=153.0, start_time=60
+        )
+        after = time.time_ns() // 1_000_000
+
+        action = _decode_vehicle_action(vehicle, send.await_args.args[0])
+        self.assertGreaterEqual(action.addChargeScheduleAction.id, before)
+        self.assertLessEqual(action.addChargeScheduleAction.id, after)
+
     async def test_remove_charge_schedule_sends_id(self) -> None:
         vehicle, send = self.make_vehicle()
         send.return_value = infotainment_action_ok_reply()
@@ -346,6 +365,39 @@ class PreconditionScheduleTests(MockedBleTransportTestCase):
         self.assertEqual(schedule.id, 99)
         self.assertFalse(schedule.one_time)
         self.assertEqual(schedule.name, "precon-test")
+
+    async def test_add_precondition_schedule_accepts_day_names(self) -> None:
+        """Bug fix: day names raised ValueError over Bluetooth only."""
+        vehicle, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+
+        await vehicle.add_precondition_schedule(
+            days_of_week="monday,tuesday",
+            enabled=True,
+            lat=-27.5,
+            lon=153.0,
+            precondition_time=450,
+        )
+
+        action = _decode_vehicle_action(vehicle, send.await_args.args[0])
+        self.assertEqual(action.addPreconditionScheduleAction.days_of_week, 2 | 4)
+
+    async def test_add_precondition_schedule_without_id_uses_current_milliseconds(
+        self,
+    ) -> None:
+        """Bug fix: a schedule added without an id was sent with id 0."""
+        vehicle, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+
+        before = time.time_ns() // 1_000_000
+        await vehicle.add_precondition_schedule(
+            days_of_week=127, enabled=True, lat=-27.5, lon=153.0, precondition_time=450
+        )
+        after = time.time_ns() // 1_000_000
+
+        action = _decode_vehicle_action(vehicle, send.await_args.args[0])
+        self.assertGreaterEqual(action.addPreconditionScheduleAction.id, before)
+        self.assertLessEqual(action.addPreconditionScheduleAction.id, after)
 
     async def test_remove_precondition_schedule_sends_id(self) -> None:
         vehicle, send = self.make_vehicle()
