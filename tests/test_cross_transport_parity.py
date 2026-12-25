@@ -289,10 +289,7 @@ class AddChargeScheduleParityTests(MockedBleTransportTestCase):
 
 
 class ScheduleNameParityTests(MockedBleTransportTestCase):
-    """A schedule's ``name`` must be sent on both transports.
-
-    Regression: the cloud path accepted ``name`` and dropped it.
-    """
+    """A schedule's ``name`` must be sent on both transports."""
 
     async def test_charge_schedule_name_sent_on_both_transports(self) -> None:
         cloud, request = _make_fleet_vehicle(self.VIN)

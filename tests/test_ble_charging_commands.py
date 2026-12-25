@@ -303,7 +303,6 @@ class ChargeScheduleTests(MockedBleTransportTestCase):
     async def test_add_charge_schedule_without_id_uses_current_milliseconds(
         self,
     ) -> None:
-        """Bug fix: a schedule added without an id was sent with id 0."""
         vehicle, send = self.make_vehicle()
         send.return_value = infotainment_action_ok_reply()
 
@@ -367,7 +366,6 @@ class PreconditionScheduleTests(MockedBleTransportTestCase):
         self.assertEqual(schedule.name, "precon-test")
 
     async def test_add_precondition_schedule_accepts_day_names(self) -> None:
-        """Bug fix: day names raised ValueError over Bluetooth only."""
         vehicle, send = self.make_vehicle()
         send.return_value = infotainment_action_ok_reply()
 
@@ -385,7 +383,6 @@ class PreconditionScheduleTests(MockedBleTransportTestCase):
     async def test_add_precondition_schedule_without_id_uses_current_milliseconds(
         self,
     ) -> None:
-        """Bug fix: a schedule added without an id was sent with id 0."""
         vehicle, send = self.make_vehicle()
         send.return_value = infotainment_action_ok_reply()
 
