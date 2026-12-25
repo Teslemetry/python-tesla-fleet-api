@@ -11,6 +11,7 @@ from tesla_fleet_api.const import (
     ClimateKeeperMode,
     Level,
     Method,
+    NavigationOrder,
     Seat,
     SunRoofCommand,
     Trunk,
@@ -23,6 +24,12 @@ from tesla_fleet_api.tesla.vehicle.vehicle import Vehicle
 DEFAULT_LOCALE = (getlocale()[0] or "en-US").replace("_", "-")
 # A cloud wake typically takes 10-30s to reach "online".
 DEFAULT_WAKE_TIMEOUT = 60.0
+# The Fleet API numbers these from 1, with 0 as unknown; the protobuf from 0.
+_NAV_TRIP_ORDERS = {
+    NavigationOrder.REPLACE: 1,
+    NavigationOrder.PREPEND: 2,
+    NavigationOrder.APPEND: 3,
+}
 
 if TYPE_CHECKING:
     from tesla_fleet_api.tesla.fleet import TeslaFleetApi
@@ -198,17 +205,21 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
         )
 
     async def navigation_gps_request(
-        self, lat: float, lon: float, order: int = 0
+        self, lat: float, lon: float, order: NavigationOrder = NavigationOrder.REPLACE
     ) -> dict[str, Any]:
         """Start navigation to coordinates.
 
-        ``order`` is the Fleet API's trip order: 0 (unknown) and 1 replace the
-        trip, 2 adds the next stop and 3 adds the last stop.
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
         """
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/command/navigation_gps_request",
-            json={"lat": lat, "lon": lon, "order": order},
+            json={
+                "lat": lat,
+                "lon": lon,
+                "order": _NAV_TRIP_ORDERS[NavigationOrder(order)],
+            },
         )
 
     async def navigation_request(
@@ -232,16 +243,18 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             },
         )
 
-    async def navigation_sc_request(self, id: int, order: int = 0) -> dict[str, Any]:
+    async def navigation_sc_request(
+        self, id: int, order: NavigationOrder = NavigationOrder.REPLACE
+    ) -> dict[str, Any]:
         """Send a navigation request to a Tesla supercharger (and if applicable begin preconditioning).
 
-        ``order`` is the Fleet API's trip order: 0 (unknown) and 1 replace the
-        trip, 2 adds the next stop and 3 adds the last stop.
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
         """
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/command/navigation_sc_request",
-            json={"id": id, "order": order},
+            json={"id": id, "order": _NAV_TRIP_ORDERS[NavigationOrder(order)]},
         )
 
     async def navigation_waypoints_request(self, waypoints: str) -> dict[str, Any]:

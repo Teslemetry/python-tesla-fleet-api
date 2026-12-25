@@ -461,8 +461,8 @@ a plugged-in vehicle unless someone can reseat the cable if needed.
 commands over BLE:
 
 - `navigation_request(value)`
-- `navigation_gps_request(lat, lon, order=0)`
-- `navigation_sc_request(id, order=0)`
+- `navigation_gps_request(lat, lon, order=NavigationOrder.REPLACE)`
+- `navigation_sc_request(id, order=NavigationOrder.REPLACE)`
 - `navigation_waypoints_request(waypoints)`
 - `navigation_gps_destination_request(lat, lon, destination, order)`
 - `dashcam_save_clip()`
@@ -470,15 +470,9 @@ commands over BLE:
 - `set_keep_accessory_power_mode(on)`
 - `set_low_power_mode(on)`
 
-For `navigation_gps_request` and `navigation_sc_request`, `order` is the Fleet
-API's trip order on every connection: `0` (unknown) and `1` replace the trip,
-`2` adds the next stop, and `3` adds the last stop. Omitting `order` replaces the
-trip. Signed and Bluetooth commands raise `ValueError` for any other value. `id`
-is the Supercharger's location id.
-
-`navigation_gps_destination_request` numbers `order` differently, as the
-protobuf `RemoteNavTripOrder_E`: `0` replaces the trip, `1` adds the next stop,
-and `2` adds the last stop.
+`order` is a `NavigationOrder` from `tesla_fleet_api.const`, on every connection:
+`REPLACE` replaces the trip, `PREPEND` adds the next stop, and `APPEND` adds the
+last stop. Numbers raise `ValueError`. `id` is the Supercharger's location id.
 
 These commands are ACK-only over BLE; the library returns the vehicle's command
 acknowledgement, but there is no separate BLE state prover for the navigation

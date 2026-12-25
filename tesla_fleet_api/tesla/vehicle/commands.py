@@ -45,6 +45,7 @@ from tesla_fleet_api.const import (
     LOGGER,
     AutoSeat,
     Level,
+    NavigationOrder,
     Trunk,
     ClimateKeeperMode,
     CabinOverheatProtectionTemp,
@@ -315,21 +316,11 @@ def days_of_week_mask(days_of_week: str | int) -> int:
     return mask
 
 
-# Keyed by the REST wire value, which numbers from 1 with 0 as unknown; the
-# protocol numbers the same choices from 0.
-NAV_TRIP_ORDERS: dict[int, RemoteNavTripOrder_E] = {
-    0: RemoteNavTripOrder_E.RemoteNavTripOrderReplace,
-    1: RemoteNavTripOrder_E.RemoteNavTripOrderReplace,
-    2: RemoteNavTripOrder_E.RemoteNavTripOrderPrepend,
-    3: RemoteNavTripOrder_E.RemoteNavTripOrderAppend,
+NAV_TRIP_ORDERS: dict[NavigationOrder, RemoteNavTripOrder_E] = {
+    NavigationOrder.REPLACE: RemoteNavTripOrder_E.RemoteNavTripOrderReplace,
+    NavigationOrder.PREPEND: RemoteNavTripOrder_E.RemoteNavTripOrderPrepend,
+    NavigationOrder.APPEND: RemoteNavTripOrder_E.RemoteNavTripOrderAppend,
 }
-
-
-def nav_trip_order(order: int) -> RemoteNavTripOrder_E:
-    """Convert a Fleet API trip order to the protocol's trip order."""
-    if order not in NAV_TRIP_ORDERS:
-        raise ValueError(f"Invalid trip order: {order}")
-    return NAV_TRIP_ORDERS[order]
 
 
 def vcsec_command_name(command: UnsignedMessage) -> str:
@@ -1592,13 +1583,12 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def navigation_gps_request(
-        self, lat: float, lon: float, order: int = 0
+        self, lat: float, lon: float, order: NavigationOrder = NavigationOrder.REPLACE
     ) -> dict[str, Any]:
         """Start navigation to coordinates.
 
-        ``order`` is the Fleet API's trip order: 0 (unknown) and 1 replace the
-        trip, 2 adds the next stop and 3 adds the last stop. Any other value
-        raises ``ValueError``.
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
         """
         return await self._sendInfotainment(
             Action(
@@ -1606,7 +1596,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
                     navigationGpsRequest=NavigationGpsRequest(
                         lat=lat,
                         lon=lon,
-                        order=nav_trip_order(order),
+                        order=NAV_TRIP_ORDERS[NavigationOrder(order)],
                     )
                 )
             )
@@ -1622,19 +1612,20 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             )
         )
 
-    async def navigation_sc_request(self, id: int, order: int = 0) -> dict[str, Any]:
+    async def navigation_sc_request(
+        self, id: int, order: NavigationOrder = NavigationOrder.REPLACE
+    ) -> dict[str, Any]:
         """Start navigation to the Supercharger with location ``id``.
 
-        ``order`` is the Fleet API's trip order: 0 (unknown) and 1 replace the
-        trip, 2 adds the next stop and 3 adds the last stop. Any other value
-        raises ``ValueError``.
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
         """
         return await self._sendInfotainment(
             Action(
                 vehicleAction=VehicleAction(
                     navigationSuperchargerRequest=NavigationSuperchargerRequest(
                         id=id,
-                        remote_nav_trip_order=nav_trip_order(order),
+                        remote_nav_trip_order=NAV_TRIP_ORDERS[NavigationOrder(order)],
                     )
                 )
             )
@@ -2823,14 +2814,12 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def navigation_gps_destination_request(
-        self, lat: float, lon: float, destination: str, order: int
+        self, lat: float, lon: float, destination: str, order: NavigationOrder
     ) -> dict[str, Any]:
         """Navigate to coordinates with a named destination string.
 
-        ``order`` is the Tesla/protobuf remote-nav order integer
-        (``RemoteNavTripOrder_E``): 0 replaces the trip, 1 prepends a stop,
-        and 2 appends a stop. ``navigation_gps_request`` and
-        ``navigation_sc_request`` use the Fleet API's numbers instead.
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
         """
         return await self._sendInfotainment(
             Action(
@@ -2839,7 +2828,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
                         lat=lat,
                         lon=lon,
                         destination=destination,
-                        order=order,  # pyright: ignore[reportArgumentType]
+                        order=NAV_TRIP_ORDERS[NavigationOrder(order)],
                     )
                 )
             )

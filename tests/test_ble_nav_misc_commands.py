@@ -20,6 +20,7 @@ enum class - ``EnumTypeWrapper`` isn't callable, so every live call raised
 ``TypeError`` before a message was ever sent.
 """
 
+from tesla_fleet_api.const import NavigationOrder
 from tesla_protocol.command.car_server_pb2 import (
     Action,
     RemoteNavTripOrder_E,
@@ -66,7 +67,9 @@ class NavigationGpsRequestTests(MockedBleTransportTestCase):
         vehicle, send = self.make_vehicle()
         send.return_value = infotainment_action_ok_reply()
 
-        result = await vehicle.navigation_gps_request(37.3230, -122.0322, 3)
+        result = await vehicle.navigation_gps_request(
+            37.3230, -122.0322, NavigationOrder.APPEND
+        )
 
         self.assertEqual(result, {"response": {"result": True, "reason": ""}})
         vehicle_action = _decode_vehicle_action(vehicle, send.await_args.args[0])
@@ -112,7 +115,7 @@ class NavigationGpsDestinationRequestTests(MockedBleTransportTestCase):
         send.return_value = infotainment_action_ok_reply()
 
         result = await vehicle.navigation_gps_destination_request(
-            37.4419, -122.1430, "Palo Alto, CA", APPEND
+            37.4419, -122.1430, "Palo Alto, CA", NavigationOrder.APPEND
         )
 
         self.assertEqual(result, {"response": {"result": True, "reason": ""}})

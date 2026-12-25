@@ -24,6 +24,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock
 
 from tesla_fleet_api.const import (
+    NavigationOrder,
     ClosureState,
     DistanceUnit,
     EnergyDisplayFormat,
@@ -129,7 +130,7 @@ CALLS: dict[str, list[Call]] = {
     "parental_controls_enable_setting": [((0, True), {})],
     "parental_controls_set_speed_limit": [((65.0,), {})],
     "navigation_gps_destination_request": [
-        ((-27.4698, 153.0251, "Brisbane", 0), {}),
+        ((-27.4698, 153.0251, "Brisbane", NavigationOrder.REPLACE), {}),
     ],
     "auto_secure_vehicle": [((), {})],
     "cancel_soh_test": [((), {})],
