@@ -855,6 +855,8 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             json_payload["id"] = id
         if one_time is not None:
             json_payload["one_time"] = one_time
+        if name is not None:
+            json_payload["name"] = name
 
         return await self._request(
             Method.POST,
@@ -885,6 +887,8 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             json_payload["id"] = id
         if one_time is not None:
             json_payload["one_time"] = one_time
+        if name is not None:
+            json_payload["name"] = name
 
         return await self._request(
             Method.POST,

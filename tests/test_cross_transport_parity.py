@@ -286,3 +286,39 @@ class AddChargeScheduleParityTests(MockedBleTransportTestCase):
         self.assertEqual(schedule.days_of_week, 2)
         self.assertEqual(schedule.start_time, 0)
         self.assertTrue(schedule.start_enabled)
+
+
+class ScheduleNameParityTests(MockedBleTransportTestCase):
+    """A schedule's ``name`` must be sent on both transports."""
+
+    async def test_charge_schedule_name_sent_on_both_transports(self) -> None:
+        cloud, request = _make_fleet_vehicle(self.VIN)
+        await cloud.add_charge_schedule(
+            "monday", True, -27.5, 153.0, start_time=60, name="Off peak"
+        )
+        assert request.await_args is not None
+        self.assertEqual(request.await_args.kwargs["json"]["name"], "Off peak")
+
+        ble, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+        await ble.add_charge_schedule(
+            "monday", True, -27.5, 153.0, start_time=60, name="Off peak"
+        )
+        schedule = _sent_vehicle_action(ble, send).addChargeScheduleAction
+        self.assertEqual(schedule.name, "Off peak")
+
+    async def test_precondition_schedule_name_sent_on_both_transports(self) -> None:
+        cloud, request = _make_fleet_vehicle(self.VIN)
+        await cloud.add_precondition_schedule(
+            "monday", True, -27.5, 153.0, precondition_time=450, name="Commute"
+        )
+        assert request.await_args is not None
+        self.assertEqual(request.await_args.kwargs["json"]["name"], "Commute")
+
+        ble, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+        await ble.add_precondition_schedule(
+            "monday", True, -27.5, 153.0, precondition_time=450, name="Commute"
+        )
+        schedule = _sent_vehicle_action(ble, send).addPreconditionScheduleAction
+        self.assertEqual(schedule.name, "Commute")
