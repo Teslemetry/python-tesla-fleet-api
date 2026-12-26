@@ -275,16 +275,15 @@ asyncio.run(main())
 Signed commands include the navigation and dashcam command methods:
 
 - `navigation_request(value)`
-- `navigation_gps_request(lat, lon, order=0)`
-- `navigation_sc_request(order)`
+- `navigation_gps_request(lat, lon, order=NavigationOrder.REPLACE)`
+- `navigation_sc_request(id, order=NavigationOrder.REPLACE)`
 - `navigation_waypoints_request(waypoints)`
 - `navigation_gps_destination_request(lat, lon, destination, order)`
 - `dashcam_save_clip()`
 
-For the GPS navigation methods, `order` is the Tesla/protobuf remote-nav order
-integer (`RemoteNavTripOrder_E`): `0` replaces the trip, `1` prepends a stop,
-and `2` appends a stop. `navigation_gps_request`'s `order` defaults to `0`
-(replace) when omitted, matching the BLE path.
+`order` is a `NavigationOrder` from `tesla_fleet_api.const`, on every connection:
+`REPLACE` replaces the trip, `PREPEND` adds the next stop, and `APPEND` adds the
+last stop. Numbers raise `ValueError`. `id` is the Supercharger's location id.
 
 ## Honk Horn
 

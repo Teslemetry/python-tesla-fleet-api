@@ -12,6 +12,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock
 
 from tesla_fleet_api.const import (
+    NavigationOrder,
     DistanceUnit,
     EnergyDisplayFormat,
     Method,
@@ -413,7 +414,11 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
 
     async def test_navigation_gps_destination_request(self) -> None:
         vehicle, request = _make_vehicle()
-        for value, sent in ((0, "replace"), (1, "prepend"), (2, "append")):
+        for value, sent in (
+            (NavigationOrder.REPLACE, "replace"),
+            (NavigationOrder.PREPEND, "prepend"),
+            (NavigationOrder.APPEND, "append"),
+        ):
             with self.subTest(value=value):
                 request.reset_mock()
                 await vehicle.navigation_gps_destination_request(

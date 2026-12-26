@@ -45,6 +45,7 @@ from tesla_fleet_api.const import (
     LOGGER,
     AutoSeat,
     Level,
+    NavigationOrder,
     Trunk,
     ClimateKeeperMode,
     CabinOverheatProtectionTemp,
@@ -140,6 +141,7 @@ from tesla_protocol.command.car_server_pb2 import (
     NavigationGpsRequest,
     NavigationRequest,
     NavigationSuperchargerRequest,
+    RemoteNavTripOrder_E,
     NavigationWaypointsRequest,
     StwHeatLevelAction,
     HvacRecirculationAction,
@@ -312,6 +314,13 @@ def days_of_week_mask(days_of_week: str | int) -> int:
             raise ValueError(f"Invalid day of week: {day}")
         mask |= DAY_OF_WEEK_BITS[name]
     return mask
+
+
+NAV_TRIP_ORDERS: dict[NavigationOrder, RemoteNavTripOrder_E] = {
+    NavigationOrder.REPLACE: RemoteNavTripOrder_E.RemoteNavTripOrderReplace,
+    NavigationOrder.PREPEND: RemoteNavTripOrder_E.RemoteNavTripOrderPrepend,
+    NavigationOrder.APPEND: RemoteNavTripOrder_E.RemoteNavTripOrderAppend,
+}
 
 
 def vcsec_command_name(command: UnsignedMessage) -> str:
@@ -1575,14 +1584,12 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def navigation_gps_request(
-        self, lat: float, lon: float, order: int = 0
+        self, lat: float, lon: float, order: NavigationOrder = NavigationOrder.REPLACE
     ) -> dict[str, Any]:
         """Start navigation to coordinates.
 
-        ``order`` is the Tesla/protobuf remote-nav order integer
-        (``RemoteNavTripOrder_E``): 0 replaces the trip, 1 prepends a stop,
-        and 2 appends a stop. Defaults to 0 (replace) when omitted, matching
-        the cloud path.
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
         """
         return await self._sendInfotainment(
             Action(
@@ -1590,7 +1597,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
                     navigationGpsRequest=NavigationGpsRequest(
                         lat=lat,
                         lon=lon,
-                        order=order,  # pyright: ignore[reportArgumentType]
+                        order=NAV_TRIP_ORDERS[NavigationOrder(order)],
                     )
                 )
             )
@@ -1606,13 +1613,20 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             )
         )
 
-    async def navigation_sc_request(self, order: int) -> dict[str, Any]:
-        """Start navigation to a supercharger."""
+    async def navigation_sc_request(
+        self, id: int, order: NavigationOrder = NavigationOrder.REPLACE
+    ) -> dict[str, Any]:
+        """Start navigation to the Supercharger with location ``id``.
+
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
+        """
         return await self._sendInfotainment(
             Action(
                 vehicleAction=VehicleAction(
                     navigationSuperchargerRequest=NavigationSuperchargerRequest(
-                        remote_nav_trip_order=order  # pyright: ignore[reportArgumentType]
+                        id=id,
+                        remote_nav_trip_order=NAV_TRIP_ORDERS[NavigationOrder(order)],
                     )
                 )
             )
@@ -2808,13 +2822,12 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def navigation_gps_destination_request(
-        self, lat: float, lon: float, destination: str, order: int
+        self, lat: float, lon: float, destination: str, order: NavigationOrder
     ) -> dict[str, Any]:
         """Navigate to coordinates with a named destination string.
 
-        ``order`` is the Tesla/protobuf remote-nav order integer
-        (``RemoteNavTripOrder_E``): 0 replaces the trip, 1 prepends a stop,
-        and 2 appends a stop.
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
         """
         return await self._sendInfotainment(
             Action(
@@ -2823,7 +2836,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
                         lat=lat,
                         lon=lon,
                         destination=destination,
-                        order=order,  # pyright: ignore[reportArgumentType]
+                        order=NAV_TRIP_ORDERS[NavigationOrder(order)],
                     )
                 )
             )

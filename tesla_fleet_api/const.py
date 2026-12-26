@@ -134,6 +134,14 @@ class VehicleDataEndpoint(StrEnum):
     VEHICLE_DATA_COMBO = "vehicle_data_combo"
 
 
+class NavigationOrder(StrEnum):
+    """Where a destination goes in the current trip."""
+
+    REPLACE = "replace"
+    PREPEND = "prepend"
+    APPEND = "append"
+
+
 class SunRoofCommand(StrEnum):
     """Sunroof options"""
 

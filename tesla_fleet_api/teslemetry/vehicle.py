@@ -9,6 +9,7 @@ from tesla_fleet_api.const import (
     DistanceUnit,
     EnergyDisplayFormat,
     Method,
+    NavigationOrder,
     ClosureState,
     SeatHeaterLevel,
     TemperatureUnit,
@@ -64,7 +65,6 @@ _PARENTAL_CONTROLS_SETTINGS = {
     2: "safety_features",
     3: "curfew",
 }
-_NAV_TRIP_ORDERS = {0: "replace", 1: "prepend", 2: "append"}
 
 
 class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
@@ -651,15 +651,15 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
         )
 
     async def navigation_gps_destination_request(
-        self, lat: float, lon: float, destination: str, order: int
+        self, lat: float, lon: float, destination: str, order: NavigationOrder
     ) -> dict[str, Any]:
         """Navigates to coordinates with a named destination string.
 
-        ``order`` is the Tesla remote-nav order integer
-        (``RemoteNavTripOrder_E``): 0 replaces the trip, 1 prepends a stop,
-        and 2 appends a stop. Named to match the
-        BLE ``Commands.navigation_gps_destination_request`` sibling so
-        ``VehicleRouter`` failover can find this method by attribute name.
+        ``order`` replaces the current trip, or adds the destination as its next
+        (``PREPEND``) or last (``APPEND``) stop.
+        Named to match the BLE ``Commands.navigation_gps_destination_request``
+        sibling so ``VehicleRouter`` failover can find this method by
+        attribute name.
         """
         return await self._request(
             Method.POST,
@@ -668,7 +668,7 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
                 "lat": lat,
                 "lon": lon,
                 "destination": destination,
-                "order": _NAV_TRIP_ORDERS[order],
+                "order": NavigationOrder(order).value,
             },
         )
 
