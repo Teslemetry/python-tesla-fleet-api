@@ -243,8 +243,8 @@ that acknowledgement is lost, they use a shorter response timeout than reads.
 Do not blind-retry non-idempotent commands, such as media toggles, volume steps,
 or schedule add/remove operations, on timeout alone. The signed-command retry
 inside the library can also re-send an identical command after a WAIT status or
-epoch/token fault, so verify by absolute state rather than by counting command
-attempts.
+an epoch, token or invalid signature fault, so verify by absolute state rather
+than by counting command attempts.
 
 ### The confirmation ladder
 
@@ -340,7 +340,7 @@ seconds, **including after a successful ACK**:
   Missing or inconclusive state after submission cannot confirm completion.
 
 No opening request is automatically resent by this workflow. Existing protocol
-`WAIT`/epoch recovery still applies. If submission is ambiguous, the reply cannot
+`WAIT` and session fault recovery still applies. If submission is ambiguous, the reply cannot
 be decoded/authenticated, or an ACK arrives but the required state is not
 observed before the deadline, it raises
 `BluetoothUnconfirmedCommand`, **even with `raise_unconfirmed=False`**. This keeps

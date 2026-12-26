@@ -164,7 +164,7 @@ User-facing behaviour lives in `docs/bluetooth_vehicles.md`. Do not break these:
 - **Mutating-command timeouts are inconclusive**: the car may have executed.
   Never blind-retry a non-idempotent command (toggle, step, schedule add/remove)
   on a timeout; verify by absolute state, not invocation count
-  (`Commands._command` already re-sends on `WAIT`/epoch faults).
+  (`Commands._command` already re-sends on `WAIT`/session faults).
 - `BluetoothUnconfirmedCommand` means unresolved; `BluetoothCommandFailed` means a
   state check proved it did not apply and does not subclass `BluetoothTimeout`.
   Plain reads raise plain `BluetoothTimeout`.

@@ -33,7 +33,7 @@ from tesla_fleet_api.exceptions import (
     SigningDisabled,
     TeslaFleetError,
     WhitelistOperationStatus,
-    # TeslaFleetMessageFaultInvalidSignature,
+    TeslaFleetMessageFaultInvalidSignature,
     TeslaFleetMessageFaultIncorrectEpoch,
     TeslaFleetMessageFaultInvalidTokenOrCounter,
 )
@@ -715,18 +715,22 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         attempt: int = 0,
         expects_data: bool = True,
         confirm_broadcast: Callable[[VehicleStatus], bool | None] | None = None,
+        signature_retried: bool = False,
     ) -> dict[str, Any]:
         """Serialize a message and send to the signed command endpoint.
 
         On a WAIT status or an epoch/token fault, this re-signs and re-sends
-        the identical command (bounded at 3 attempts) - for a non-idempotent
-        command that window can apply it twice if the first attempt actually
+        the identical command up to 3 times (4 sends in total). An invalid
+        signature fault is retried only once, within that same total, because
+        a wrong key fails the same way every time. For a non-idempotent
+        command, re-sending can apply it twice if an earlier send actually
         executed despite the WAIT/fault reply.
 
         ``expects_data`` is threaded to ``_send`` and every retry; it is False
         for a VCSEC actuation, whose reply is a bare terminal ack.
         ``confirm_broadcast`` is threaded the same way; a transport with no
-        broadcast side channel simply ignores it.
+        broadcast side channel simply ignores it. ``signature_retried`` records
+        that the invalid signature retry has been used.
         """
         session = self._sessions[domain]
         if not session.ready:
@@ -748,20 +752,22 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
                 confirm_broadcast=confirm_broadcast,
             )
         except (
-            # TeslaFleetMessageFaultInvalidSignature,
+            TeslaFleetMessageFaultInvalidSignature,
             TeslaFleetMessageFaultIncorrectEpoch,
             TeslaFleetMessageFaultInvalidTokenOrCounter,
         ) as e:
             attempt += 1
-            if attempt > 3:
-                # We tried 3 times, give up, raise the error
+            invalid_signature = isinstance(e, TeslaFleetMessageFaultInvalidSignature)
+            if attempt > 3 or (invalid_signature and signature_retried):
                 raise e
+            signature_retried = signature_retried or invalid_signature
             return await self._command(
                 domain,
                 command,
                 attempt,
                 expects_data=expects_data,
                 confirm_broadcast=confirm_broadcast,
+                signature_retried=signature_retried,
             )
 
         if (
@@ -780,6 +786,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
                 attempt,
                 expects_data=expects_data,
                 confirm_broadcast=confirm_broadcast,
+                signature_retried=signature_retried,
             )
 
         if resp.HasField("protobuf_message_as_bytes"):
@@ -908,6 +915,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
                         attempt,
                         expects_data=expects_data,
                         confirm_broadcast=confirm_broadcast,
+                        signature_retried=signature_retried,
                     )
                 elif (
                     vcsec.commandStatus.operationStatus

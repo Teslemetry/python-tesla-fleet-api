@@ -1457,6 +1457,7 @@ class VehicleBluetooth(
         attempt: int = 0,
         expects_data: bool = True,
         confirm_broadcast: Callable[[VehicleStatus], bool | None] | None = None,
+        signature_retried: bool = False,
     ) -> dict[str, Any]:
         """Serialize a message and send to the signed command endpoint."""
         await self.connect_if_needed()
@@ -1466,6 +1467,7 @@ class VehicleBluetooth(
             attempt,
             expects_data=expects_data,
             confirm_broadcast=confirm_broadcast,
+            signature_retried=signature_retried,
         )
 
     async def handshakeVehicleSecurity(self) -> None:
