@@ -38,7 +38,7 @@ against the real vehicle and leave the car as you found it.
    `TeslaFleetMessageFaultResponseSizeExceedsMTU`.
 2. **Act.** Send the command once. Record the result or the exception class.
 3. **Verify** with a new read of the same absolute state. Compare values,
-   never the number of calls: `Commands._command` re-sends on `WAIT` and epoch
+   never the number of calls: `Commands._command` re-sends on `WAIT` and session
    faults, so a toggle or step can apply twice.
 4. **Restore** the snapshot value with an absolute command, then read again to
    confirm. For shared settings, restore all of them: `set_scheduled_charging`
