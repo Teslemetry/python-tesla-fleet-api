@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, cast
 
 import aiohttp
 
@@ -1341,8 +1341,10 @@ async def raise_for_status(resp: aiohttp.ClientResponse) -> None:
     data: dict[str, Any] | None = None
     error = None
     if resp.content_type == "application/json":
-        data = await resp.json()
-        error = data.get("error") if data else None
+        parsed: Any = await resp.json()
+        if isinstance(parsed, dict):
+            data = cast(dict[str, Any], parsed)
+            error = data.get("error")
 
     if resp.status == 400:
         if error:
