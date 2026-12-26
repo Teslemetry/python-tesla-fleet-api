@@ -194,7 +194,11 @@ command with `already_standard`.
 ## Signed Command Retries
 
 Signed commands can be re-signed and re-sent by the library after a WAIT status
-or an epoch/token fault, up to a bounded retry limit. For non-idempotent commands,
+or an epoch/token fault, up to 3 times (4 sends in total). An invalid signature
+fault is retried only once, using any session info the vehicle included in its
+reply; if the fault repeats, `TeslaFleetMessageFaultInvalidSignature` is raised.
+This applies only to commands the library signs itself, through the Fleet API or
+over Bluetooth, not to Teslemetry or Tessie vehicles. For non-idempotent commands,
 that retry window can apply the same command more than once if the first attempt
 actually executed despite the WAIT/fault reply. Verify commands such as media
 toggles, volume steps, and schedule add/remove operations by reading absolute
