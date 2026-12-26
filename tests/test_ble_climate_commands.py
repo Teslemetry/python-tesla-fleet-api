@@ -7,7 +7,7 @@ per-command status:
   ``auto_conditioning_start``, ``auto_conditioning_stop``, ``set_temps``,
   ``set_climate_keeper_mode``, ``set_cabin_overheat_protection``.
 - Live-attempted, cleanly rejected by the vehicle (ACK decodes correctly,
-  state confirmed unchanged - not a library bug, see AGENTS.md):
+  state confirmed unchanged - not a library bug):
   ``set_cop_temp`` (``not_supported``); ``remote_seat_heater_request``,
   ``remote_auto_seat_climate_request``, ``remote_steering_wheel_heater_request``,
   ``remote_steering_wheel_heat_level_request``,
@@ -160,9 +160,8 @@ class SetCopTempTests(MockedBleTransportTestCase):
 
 class RemoteSeatHeaterRequestTests(MockedBleTransportTestCase):
     """Live-attempted; car rejected with ``cabin comfort remote settings not
-    enabled`` (``remote_heater_control_enabled=False`` on the test car - see
-    AGENTS.md). ``test_medium_level_regression`` locks the ``SEAT_HEATER_MED``
-    fix (was incorrectly ``SEAT_HEATER_MEDIUM``, found live during PR-4)."""
+    enabled`` (``remote_heater_control_enabled=False`` on the test car).
+    ``test_medium_level_regression`` locks the ``SEAT_HEATER_MED`` fix (was incorrectly ``SEAT_HEATER_MEDIUM``, found live during PR-4)."""
 
     async def test_sends_front_left_low(self) -> None:
         vehicle, send = self.make_vehicle()

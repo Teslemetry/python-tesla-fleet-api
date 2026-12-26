@@ -62,7 +62,10 @@ class Trunk(StrEnum):
 
 
 class Seat(IntEnum):
-    """Seat positions"""
+    """Seat positions, 0-indexed, as ``remote_seat_heater_request`` takes them.
+
+    Automatic seat climate is 1-indexed and takes :class:`AutoSeat`.
+    """
 
     FRONT_LEFT = 0
     FRONT_RIGHT = 1
@@ -76,7 +79,11 @@ class Seat(IntEnum):
 
 
 class AutoSeat(IntEnum):
-    """Auto Climate Seat positions"""
+    """Auto Climate Seat positions, 1-indexed.
+
+    ``remote_auto_seat_climate_request`` takes these on every transport; a
+    :class:`Seat` passed there is off by one.
+    """
 
     FRONT_LEFT = 1
     FRONT_RIGHT = 2
@@ -135,7 +142,11 @@ class VehicleDataEndpoint(StrEnum):
 
 
 class NavigationOrder(StrEnum):
-    """Where a destination goes in the current trip."""
+    """Where a destination goes in the current trip.
+
+    Navigation methods take this, never a number: the Fleet API and the vehicle
+    protocol number the same choices differently, so each transport converts.
+    """
 
     REPLACE = "replace"
     PREPEND = "prepend"

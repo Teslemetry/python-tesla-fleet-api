@@ -14,6 +14,13 @@ to poll.
 
 from __future__ import annotations
 
+# Deliberate limits, not gaps to fill: no source health, availability, grace
+# windows, priority, stickiness or per-field selection. The only arbitration
+# (drop older observations, skip unchanged values) is hard-coded, not
+# configurable. FieldPath holds three fields on purpose, and every translation
+# is a positive allowlist: an unmapped value emits nothing, not a guess.
+# TestFunnelCannotOriginateWork keeps this module synchronous.
+
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass

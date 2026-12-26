@@ -128,7 +128,7 @@ NAME_UUID = "00002a00-0000-1000-8000-00805f9b34fb"
 APPEARANCE_UUID = "00002a01-0000-1000-8000-00805f9b34fb"
 
 # An idle held BLE link to the vehicle drops at ~42s mean; a trivial GATT read
-# every 20s keeps it alive ~10x longer. See AGENTS.md for the measured evidence.
+# every 20s keeps it alive ~10x longer.
 DEFAULT_KEEPALIVE_INTERVAL = 20.0
 
 # Measured on a Model 3: infotainment first answers a handshake 4-16s after an RKE
@@ -389,6 +389,8 @@ def _plan_auto_conditioning(action: VehicleAction) -> VerifyPlan | None:
 
 
 # Keyed by the ``VehicleAction`` oneof field an infotainment mutation sets.
+# Only a clearly derivable absolute command gets a plan, never a toggle, a
+# relative step or an ack-only action.
 _INFOTAINMENT_VERIFY_PLANS: dict[str, Callable[[VehicleAction], VerifyPlan | None]] = {
     "chargingSetLimitAction": _plan_charge_limit,
     "setChargingAmpsAction": _plan_charging_amps,
@@ -898,9 +900,10 @@ class VehicleBluetooth(
     async def _keepalive_read(self) -> None:
         """Issue one bounded passive read; swallow every failure.
 
-        A keepalive failure must never surface to callers or trigger reconnects
-        - link recovery is owned by ``connect_if_needed`` - and a sleeping car
-        must stay detectable, so a read that cannot complete is simply dropped.
+        A keepalive must never wake the car, and its failure must never surface
+        to callers or trigger reconnects - link recovery is owned by
+        ``connect_if_needed`` - and a sleeping car must stay detectable, so a
+        read that cannot complete is simply dropped.
         """
         client = self.client
         if client is None or not client.is_connected:
