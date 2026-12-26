@@ -1445,8 +1445,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
 
         ``pin`` is accepted for cross-transport signature parity with the
         cloud REST endpoint, but the signed ``VehicleControlResetPinToDriveAdminAction``
-        has no pin field, so it is not sent (same pattern as other documented
-        cross-transport form gaps - see CLAUDE.md). Live-verified: the
+        has no pin field, so it is not sent. Live-verified: the
         previous implementation built ``DrivingClearSpeedLimitPinAction``,
         the Speed-Limit-Mode pin clear, not a PIN-to-Drive action at all -
         confirmed by the vehicle itself rejecting a live call with reason
@@ -1536,6 +1535,10 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             )
         )
 
+    # For some sources (Spotify) now_playing_* and media_detail_state() stay
+    # empty, so a track or favorite change is confirmed only by its ACK.
+    # MediaState.audio_volume and media_playback_status do reflect their own
+    # commands.
     async def media_next_fav(self) -> dict[str, Any]:
         """Advances media player to next favorite track."""
         return await self._sendInfotainment(
@@ -1755,7 +1758,9 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         """Sets seat heating.
 
         The vehicle can reject remote comfort commands when
-        ``climate_state().remote_heater_control_enabled`` is false.
+        ``climate_state().remote_heater_control_enabled`` is false, with the
+        reason ``cabin comfort remote settings not enabled``. That setting is
+        read-only: no command changes it.
         """
         # Void SEAT_HEATER_UNKNOWN = 1;
         # Void SEAT_HEATER_OFF = 2;
@@ -1773,6 +1778,8 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         # Void CAR_SEAT_THIRD_ROW_LEFT = 14;
         # Void CAR_SEAT_THIRD_ROW_RIGHT = 15;
 
+        # Field names are string keys here, which pyright does not check:
+        # cross-check any change against car_server_pb2.
         heater_action_dict = {}
         match seat_position:
             case 0:
@@ -2899,7 +2906,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
     #
     # Included per the captain's full-proto-coverage directive; each has no
     # known third-party consumer use case today, unlike every other command
-    # in this file. See AGENTS.md for detail on why each is niche.
+    # in this file.
 
     async def pii_key_request(
         self, subscriber_public_key: str, pii_key_expiration: int
