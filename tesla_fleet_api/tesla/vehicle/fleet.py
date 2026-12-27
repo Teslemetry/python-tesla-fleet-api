@@ -788,7 +788,7 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
                 raise VehicleOffline()
             await asyncio.sleep(self._wake_poll_interval)
             # Tessie's vehicle() returns state at the top level instead.
-            response = await VehicleFleet.vehicle(self)
+            response = await VehicleFleet[FleetParentT].vehicle(self)
         return response
 
     async def warranty_details(self, vin: str | None) -> dict[str, Any]:
