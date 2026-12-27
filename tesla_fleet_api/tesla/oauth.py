@@ -1,6 +1,7 @@
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import urlencode
 
 import aiohttp
 
@@ -60,7 +61,16 @@ class TeslaFleetOAuth(TeslaFleetApi):
         else:
             domain = "auth.tesla.com"
 
-        return f"https://{domain}/oauth2/v3/authorize?response_type=code&client_id={self.client_id}&redirect_uri={self.redirect_uri}&scope={'+'.join(scopes)}&state={state}"
+        query = urlencode(
+            {
+                "response_type": "code",
+                "client_id": self.client_id,
+                "redirect_uri": self.redirect_uri,
+                "scope": " ".join(scopes),
+                "state": state,
+            }
+        )
+        return f"https://{domain}/oauth2/v3/authorize?{query}"
 
     async def get_refresh_token(self, code: str) -> None:
         """Get the refresh token."""
