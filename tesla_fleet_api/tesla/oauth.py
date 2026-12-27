@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -44,6 +45,7 @@ class TeslaFleetOAuth(TeslaFleetApi):
         self._access_token = access_token
         self.refresh_token = refresh_token
         self.expires = expires
+        self._refresh_lock = asyncio.Lock()
 
         super().__init__(
             session,
@@ -97,16 +99,17 @@ class TeslaFleetOAuth(TeslaFleetApi):
     async def access_token(self) -> str:
         """Get the access token."""
         if self.expires < time.time():
-            await self.refresh_access_token()
+            await self.check_access_token()
         if self._access_token and not callable(self._access_token):
             return self._access_token
         raise ValueError("Access token is missing")
 
     async def check_access_token(self) -> dict[str, Any] | None:
         """Get the access token."""
-        if self._access_token and self.expires > time.time():
-            return None
-        return await self.refresh_access_token()
+        async with self._refresh_lock:
+            if self._access_token and self.expires > time.time():
+                return None
+            return await self.refresh_access_token()
 
     async def refresh_access_token(self) -> dict[str, Any]:
         """Refresh the access token."""
