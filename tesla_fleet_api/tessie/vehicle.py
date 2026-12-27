@@ -82,6 +82,46 @@ class TessieVehicle(VehicleFleet["Tessie"]):
             params=self._command_params(wait_for_completion, max_attempts),
         )
 
+    async def open_front_trunk(
+        self, wait_for_completion: bool | None = None, max_attempts: int | None = None
+    ) -> dict[str, Any]:
+        """Open the front trunk if closed."""
+        return await self._request(
+            Method.POST,
+            f"{self.vin}/command/open_front_trunk",
+            params=self._command_params(wait_for_completion, max_attempts),
+        )
+
+    async def close_front_trunk(
+        self, wait_for_completion: bool | None = None, max_attempts: int | None = None
+    ) -> dict[str, Any]:
+        """Close the powered front trunk if open."""
+        return await self._request(
+            Method.POST,
+            f"{self.vin}/command/close_front_trunk",
+            params=self._command_params(wait_for_completion, max_attempts),
+        )
+
+    async def open_rear_trunk(
+        self, wait_for_completion: bool | None = None, max_attempts: int | None = None
+    ) -> dict[str, Any]:
+        """Open the rear trunk if closed."""
+        return await self._request(
+            Method.POST,
+            f"{self.vin}/command/open_rear_trunk",
+            params=self._command_params(wait_for_completion, max_attempts),
+        )
+
+    async def close_rear_trunk(
+        self, wait_for_completion: bool | None = None, max_attempts: int | None = None
+    ) -> dict[str, Any]:
+        """Close the powered rear trunk if open."""
+        return await self._request(
+            Method.POST,
+            f"{self.vin}/command/close_rear_trunk",
+            params=self._command_params(wait_for_completion, max_attempts),
+        )
+
     async def open_tonneau(
         self, wait_for_completion: bool | None = None, max_attempts: int | None = None
     ) -> dict[str, Any]:

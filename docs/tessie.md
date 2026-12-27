@@ -224,6 +224,18 @@ async def main():
         response = await vehicle.activate_rear_trunk()
         print(response)
 
+        response = await vehicle.open_front_trunk()
+        print(response)
+
+        response = await vehicle.close_front_trunk()
+        print(response)
+
+        response = await vehicle.open_rear_trunk()
+        print(response)
+
+        response = await vehicle.close_rear_trunk()
+        print(response)
+
         response = await vehicle.open_tonneau()
         print(response)
 
