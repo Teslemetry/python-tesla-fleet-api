@@ -2,9 +2,10 @@
 
 from contextlib import asynccontextmanager
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 from tesla_fleet_api.const import Region
+from tesla_fleet_api.exceptions import InvalidAuthCode
 from tesla_fleet_api.tesla.fleet import TeslaFleetApi
 from tesla_fleet_api.tesla.oauth import TeslaFleetOAuth
 
@@ -45,6 +46,24 @@ class TestTokenHost(IsolatedAsyncioTestCase):
             await api.get_refresh_token("code")
             await api.refresh_access_token()
             self.assertEqual(urls, [expected, expected], region)
+
+    async def test_code_exchange_raises_for_invalid_auth_code(self) -> None:
+        session = MagicMock()
+        resp = session.post.return_value.__aenter__.return_value
+        resp.ok = False
+        resp.status = 400
+        resp.content_type = "application/json"
+        resp.json = AsyncMock(return_value={"error": "invalid_auth_code"})
+        api = TeslaFleetOAuth(
+            session,
+            "na",
+            "id",
+            client_secret="secret",
+            redirect_uri="https://example.com/cb",
+        )
+
+        with self.assertRaises(InvalidAuthCode):
+            await api.get_refresh_token("invalid")
 
     async def test_partner_login(self) -> None:
         for region, expected in (("na", GLOBAL), ("cn", CN)):
