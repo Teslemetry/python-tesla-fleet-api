@@ -50,7 +50,7 @@ class TessieVehicleParameterTests(IsolatedAsyncioTestCase):
                 ),
                 f"{self.VIN}/command/set_cop_temp",
                 {
-                    "cop_temp": 3,
+                    "temperature": 3,
                     "max_attempts": 2,
                     "wait_for_completion": False,
                 },
