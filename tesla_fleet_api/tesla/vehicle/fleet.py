@@ -772,9 +772,9 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
         """Wakes the vehicle from sleep, which is a state to minimize idle energy consumption.
 
         The wake request returns before the vehicle is awake. With ``wait=True``
-        this polls ``vehicle()`` until its state is ``"online"`` and returns that
-        response, raising ``VehicleOffline`` if it is not within ``timeout``
-        seconds.
+        this polls the Fleet vehicle endpoint until its state is ``"online"``
+        and returns that response, raising ``VehicleOffline`` if it is not
+        online within ``timeout`` seconds.
         """
         response = await self._request(
             Method.POST, f"api/1/vehicles/{self.vin}/wake_up"
@@ -787,7 +787,8 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             if loop.time() + self._wake_poll_interval > deadline:
                 raise VehicleOffline()
             await asyncio.sleep(self._wake_poll_interval)
-            response = await self.vehicle()
+            # Tessie's vehicle() returns state at the top level instead.
+            response = await VehicleFleet[FleetParentT].vehicle(self)
         return response
 
     async def warranty_details(self, vin: str | None) -> dict[str, Any]:

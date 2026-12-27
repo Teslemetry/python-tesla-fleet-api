@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
+from tesla_fleet_api.const import Method
 from tesla_fleet_api.exceptions import (
     BluetoothTimeout,
     BluetoothUnconfirmedCommand,
@@ -20,6 +21,7 @@ from tesla_fleet_api.exceptions import (
 )
 from tesla_fleet_api.tesla.vehicle.bluetooth import VehicleBluetooth
 from tesla_fleet_api.tesla.vehicle.fleet import VehicleFleet
+from tesla_fleet_api.tessie.vehicle import TessieVehicle
 from tesla_protocol.command.universal_message_pb2 import RoutableMessage
 from tesla_protocol.command.vcsec_pb2 import RKEAction_E, UnsignedMessage
 
@@ -155,6 +157,26 @@ class FleetWakeUpTests(IsolatedAsyncioTestCase):
         await vehicle.wake_up(wait=True)
 
         self.assertEqual(request.await_count, 1)
+
+    async def test_tessie_wait_polls_fleet_vehicle(self) -> None:
+        parent = MagicMock()
+        online = {"response": {"state": "online"}}
+        parent._request = AsyncMock(
+            side_effect=[{"response": {"state": "asleep"}}, online]
+        )
+        vehicle = TessieVehicle(parent, VIN)
+        vehicle._wake_poll_interval = 0
+
+        result = await vehicle.wake_up(wait=True)
+
+        self.assertEqual(result, online)
+        self.assertEqual(
+            parent._request.await_args_list,
+            [
+                call(Method.POST, f"api/1/vehicles/{VIN}/wake_up"),
+                call(Method.GET, f"api/1/vehicles/{VIN}"),
+            ],
+        )
 
     async def test_wait_times_out(self) -> None:
         vehicle, _ = self.make_vehicle(["asleep"] * 5)
