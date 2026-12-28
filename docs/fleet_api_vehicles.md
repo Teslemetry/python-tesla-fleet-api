@@ -82,6 +82,48 @@ async def main():
 asyncio.run(main())
 ```
 
+## Read Cached Vehicle Data
+
+`vehicle_data_cached()` returns the last data the vehicle reported to Tesla. It
+works while the vehicle is asleep or offline, and never wakes it:
+
+```python
+data = await vehicle.vehicle_data_cached()
+```
+
+It has fewer fields than `vehicle_data()` and never includes location or media.
+It can be hours old, so check the `timestamp` of each block. It raises `NotFound`
+when Tesla has no cached data for the vehicle, and `PreconditionFailed` when the
+vehicle does not support cached data.
+
+## Read Service History
+
+`service_history(page, per_page)` returns finished service visits, newest first.
+Read pages until `pagination.next` is null, and de-duplicate by
+`service_visit_id`, because a visit that completes during a read can show on two
+pages. `service_visit(service_visit_id)` adds the work performed and its cost:
+
+```python
+visits = {}
+page = 1
+while page is not None:
+    history = await vehicle.service_history(page=page, per_page=50)
+    for visit in history["response"]:
+        visits[visit["service_visit_id"]] = visit
+    page = history["pagination"]["next"]
+
+for service_visit_id in visits:
+    visit = await vehicle.service_visit(service_visit_id)
+    print(visit["response"]["work_items"], visit["response"]["cost"])
+```
+
+`cost` can be null and `work_items` empty, such as when a visit has no final
+invoice.
+
+Teslemetry serves service history only on teslemetry.com's API, not on the
+teslemetry.pro business API; cached vehicle data is on both. Tessie does not list
+any of these endpoints.
+
 ## Wake Up Vehicle
 
 You can wake up a specific vehicle using its VIN:
