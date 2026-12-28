@@ -266,7 +266,7 @@ class TessieVehicle(VehicleFleet["Tessie"]):
             Method.POST,
             f"{self.vin}/command/set_cop_temp",
             params=self._command_params(
-                wait_for_completion, max_attempts, cop_temp=cop_temp
+                wait_for_completion, max_attempts, temperature=cop_temp
             ),
         )
 
