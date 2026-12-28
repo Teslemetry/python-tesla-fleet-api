@@ -844,6 +844,17 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             Method.DELETE, f"api/1/vehicles/{self.vin}/fleet_telemetry_config"
         )
 
+    async def fleet_telemetry_errors(self) -> dict[str, Any]:
+        """Returns recent fleet telemetry errors reported for this vehicle after receiving the config.
+
+        Tesla lists the ``vehicle_device_data`` and ``vehicle_location`` scopes. It
+        needs no partner token, unlike ``Partner.fleet_telemetry_errors``, which
+        covers every vehicle on a partner's domain.
+        """
+        return await self._request(
+            Method.GET, f"api/1/vehicles/{self.vin}/fleet_telemetry_errors"
+        )
+
     async def add_charge_schedule(
         self,
         days_of_week: str | int,
