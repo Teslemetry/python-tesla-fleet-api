@@ -62,31 +62,60 @@ class Trunk(StrEnum):
 
 
 class Seat(IntEnum):
-    """Seat positions, 0-indexed, as ``remote_seat_heater_request`` takes them.
+    """Seat positions for heating, cooling and automatic climate.
 
-    Automatic seat climate is 1-indexed and takes :class:`AutoSeat`.
+    Values follow Fleet heater numbering. Pass the member itself to other
+    commands so they can translate the position.
     """
 
     FRONT_LEFT = 0
     FRONT_RIGHT = 1
     REAR_LEFT = 2
-    REAT_LEFT_BACK = 3
+    REAR_LEFT_BACK = 3
+    REAT_LEFT_BACK = REAR_LEFT_BACK  # Legacy spelling.
     REAR_CENTER = 4
     REAR_RIGHT = 5
     REAR_RIGHT_BACK = 6
     THIRD_LEFT = 7
     THIRD_RIGHT = 8
 
+    @property
+    def cooling_position(self) -> int:
+        """Return the Fleet cooling position for this seat."""
+        try:
+            return _COOLING_POSITIONS[self]
+        except KeyError:
+            raise ValueError(f"{self.name} does not support seat cooling") from None
+
+    @property
+    def auto_position(self) -> int:
+        """Return the Fleet automatic climate position for this seat."""
+        try:
+            return _AUTO_POSITIONS[self]
+        except KeyError:
+            raise ValueError(
+                f"{self.name} does not support automatic climate"
+            ) from None
+
 
 class AutoSeat(IntEnum):
-    """Auto Climate Seat positions, 1-indexed.
-
-    ``remote_auto_seat_climate_request`` takes these on every transport; a
-    :class:`Seat` passed there is off by one.
-    """
+    """Fleet automatic seat climate positions, 1-indexed."""
 
     FRONT_LEFT = 1
     FRONT_RIGHT = 2
+
+
+_COOLING_POSITIONS = {
+    Seat.FRONT_LEFT: 1,
+    Seat.FRONT_RIGHT: 2,
+    Seat.REAR_LEFT: 3,
+    Seat.REAR_RIGHT: 4,
+}
+
+_AUTO_POSITIONS = {
+    Seat.FRONT_LEFT: AutoSeat.FRONT_LEFT,
+    Seat.FRONT_RIGHT: AutoSeat.FRONT_RIGHT,
+}
 
 
 class VehicleImageType(IntEnum):

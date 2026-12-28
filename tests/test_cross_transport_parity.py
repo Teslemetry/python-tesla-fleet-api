@@ -17,11 +17,18 @@ from __future__ import annotations
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
-from tesla_fleet_api.const import Method, NavigationOrder
+from tesla_fleet_api.const import (
+    AutoSeat,
+    Level,
+    Method,
+    NavigationOrder,
+    Seat,
+)
 from tesla_fleet_api.tesla.vehicle.bluetooth import VehicleBluetooth
 from tesla_fleet_api.tesla.vehicle.fleet import VehicleFleet
 from tesla_protocol.command.car_server_pb2 import (
     Action,
+    HvacSeatCoolerActions,
     ParentalControlsEnableSettingsAction,
     RemoteNavTripOrder_E,
     VehicleAction,
@@ -58,6 +65,71 @@ def _sent_vehicle_action(
     sent_msg = cast("RoutableMessage", send.await_args.args[0])
     plaintext = decrypt_sent_command(vehicle, sent_msg)
     return Action.FromString(plaintext).vehicleAction
+
+
+class SeatClimateParityTests(MockedBleTransportTestCase):
+    async def test_cooling_positions(self) -> None:
+        cloud, request = _make_fleet_vehicle(self.VIN)
+        ble, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+
+        for member, position in (
+            (Seat.FRONT_LEFT, 1),
+            (Seat.FRONT_RIGHT, 2),
+            (Seat.REAR_LEFT, 3),
+            (Seat.REAR_RIGHT, 4),
+        ):
+            for seat in (member, position):
+                for level, proto_level in (
+                    (Level.OFF, HvacSeatCoolerActions.HvacSeatCoolerLevel_Off),
+                    (Level.LOW, HvacSeatCoolerActions.HvacSeatCoolerLevel_Low),
+                    (Level.MEDIUM, HvacSeatCoolerActions.HvacSeatCoolerLevel_Med),
+                    (Level.HIGH, HvacSeatCoolerActions.HvacSeatCoolerLevel_High),
+                ):
+                    with self.subTest(seat=repr(seat), level=level):
+                        await cloud.remote_seat_cooler_request(seat, level)
+                        self.assertEqual(
+                            request.await_args.kwargs["json"],
+                            {"seat_position": position, "seat_cooler_level": level},
+                        )
+                        await ble.remote_seat_cooler_request(seat, level)
+                        action = _sent_vehicle_action(ble, send)
+                        command = action.hvacSeatCoolerActions.hvacSeatCoolerAction[0]
+                        self.assertEqual(command.seat_position, position)
+                        self.assertEqual(command.seat_cooler_level, proto_level)
+
+    async def test_auto_positions(self) -> None:
+        cloud, request = _make_fleet_vehicle(self.VIN)
+        ble, send = self.make_vehicle()
+        send.return_value = infotainment_action_ok_reply()
+
+        for auto, position in ((AutoSeat.FRONT_LEFT, 1), (AutoSeat.FRONT_RIGHT, 2)):
+            for seat in (Seat[auto.name], auto, position):
+                with self.subTest(seat=repr(seat)):
+                    await cloud.remote_auto_seat_climate_request(seat, True)
+                    payload = request.await_args.kwargs["json"]
+                    self.assertEqual(payload["auto_seat_position"], position)
+                    await ble.remote_auto_seat_climate_request(seat, True)
+                    action = _sent_vehicle_action(ble, send)
+                    command = action.autoSeatClimateAction.carseat[0]
+                    self.assertEqual(command.seat_position, position)
+
+    async def test_unsupported_positions_are_rejected_before_sending(self) -> None:
+        cloud, request = _make_fleet_vehicle(self.VIN)
+        ble, send = self.make_vehicle()
+        front = (Seat.FRONT_LEFT, Seat.FRONT_RIGHT)
+        cooled = (*front, Seat.REAR_LEFT, Seat.REAR_RIGHT)
+        for vehicle in (cloud, ble):
+            for seat in Seat:
+                with self.subTest(seat=seat.name, vehicle=type(vehicle).__name__):
+                    if seat not in cooled:
+                        with self.assertRaisesRegex(ValueError, seat.name):
+                            await vehicle.remote_seat_cooler_request(seat, Level.HIGH)
+                    if seat not in front:
+                        with self.assertRaisesRegex(ValueError, seat.name):
+                            await vehicle.remote_auto_seat_climate_request(seat, True)
+        request.assert_not_awaited()
+        send.assert_not_awaited()
 
 
 class TriggerHomelinkParityTests(MockedBleTransportTestCase):

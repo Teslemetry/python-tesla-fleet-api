@@ -228,6 +228,31 @@ async def main():
 asyncio.run(main())
 ```
 
+## Seat climate
+
+Pass the same `Seat` member to each command. The library translates the seat
+name to the position expected by that command.
+
+```python
+from tesla_fleet_api.const import Level, Seat
+
+seat = Seat.FRONT_RIGHT
+await vehicle.remote_seat_heater_request(seat, Level.LOW)
+await vehicle.remote_seat_cooler_request(seat, Level.MEDIUM)
+await vehicle.remote_auto_seat_climate_request(seat, True)
+```
+
+`AutoSeat` is also accepted for automatic climate.
+Integers follow each command's Fleet numbering. For example, `2` selects the
+rear left heater or the front right cooler. Pass `Seat.REAR_LEFT` directly
+for rear left cooling, since `Seat.REAR_LEFT.value` is the heater number.
+A seat without a position for the requested command raises `ValueError`
+before the library sends a request.
+
+Fleet REST documents cooling for the two front seats. Signed and Bluetooth
+commands can also encode `Seat.REAR_LEFT` (3) and `Seat.REAR_RIGHT` (4)
+for vehicles with second-row cooling.
+
 ## Start/Stop Charging
 
 You can start or stop charging a specific vehicle using its VIN:

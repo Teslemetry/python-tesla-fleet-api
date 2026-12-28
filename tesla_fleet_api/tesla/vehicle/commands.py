@@ -46,6 +46,7 @@ from tesla_fleet_api.const import (
     AutoSeat,
     Level,
     NavigationOrder,
+    Seat,
     Trunk,
     ClimateKeeperMode,
     CabinOverheatProtectionTemp,
@@ -253,11 +254,12 @@ HvacSeatCoolerLevels = (
     HvacSeatCoolerActions.HvacSeatCoolerLevel_High,
 )
 
-# Keyed by the REST seat_position, which Tesla's vehicle-command proxy reads
-# as the proto enum value (1 front left, 2 front right), not the 0-based Seat.
+# Second-row cooling is an extension in tesla-protocol.
 HvacSeatCoolerPositions: dict[int, HvacSeatCoolerActions.HvacSeatCoolerPosition_E] = {
     1: HvacSeatCoolerActions.HvacSeatCoolerPosition_FrontLeft,
     2: HvacSeatCoolerActions.HvacSeatCoolerPosition_FrontRight,
+    3: HvacSeatCoolerActions.HvacSeatCoolerPosition_SecondRowLeft,
+    4: HvacSeatCoolerActions.HvacSeatCoolerPosition_SecondRowRight,
 }
 
 HvacClimateKeeperActions = (
@@ -1656,20 +1658,16 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def remote_auto_seat_climate_request(
-        self, auto_seat_position: int | AutoSeat, auto_climate_on: bool
+        self, auto_seat_position: Seat | AutoSeat | int, auto_climate_on: bool
     ) -> dict[str, Any]:
         """Sets automatic seat heating and cooling.
 
-        ``auto_seat_position`` is 1-indexed (``AutoSeat.FRONT_LEFT`` == 1),
-        matching Tesla's wire values and the proto ``AutoSeatPosition_*`` enum.
+        Pass a ``Seat`` member or a 1-indexed automatic climate position.
         The vehicle can reject remote comfort commands when
         ``climate_state().remote_heater_control_enabled`` is false.
         """
-        # AutoSeatPosition_FrontLeft = 1;
-        # AutoSeatPosition_FrontRight = 2;
-        # AutoSeat's 1-indexed values equal the proto AutoSeatPosition_* values,
-        # so the int maps directly onto the proto enum (protobuf accepts the
-        # raw int for enum fields).
+        if isinstance(auto_seat_position, Seat):
+            auto_seat_position = auto_seat_position.auto_position
         return await self._sendInfotainment(
             Action(
                 vehicleAction=VehicleAction(
@@ -1722,17 +1720,11 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def remote_seat_cooler_request(
-        self, seat_position: int, seat_cooler_level: int
+        self, seat_position: Seat | int, seat_cooler_level: Level | int
     ) -> dict[str, Any]:
         """Sets seat cooling."""
-        # HvacSeatCoolerLevel_Unknown = 0;
-        # HvacSeatCoolerLevel_Off = 1;
-        # HvacSeatCoolerLevel_Low = 2;
-        # HvacSeatCoolerLevel_Med = 3;
-        # HvacSeatCoolerLevel_High = 4;
-        # HvacSeatCoolerPosition_Unknown = 0;
-        # HvacSeatCoolerPosition_FrontLeft = 1;
-        # HvacSeatCoolerPosition_FrontRight = 2;
+        if isinstance(seat_position, Seat):
+            seat_position = seat_position.cooling_position
         if seat_position not in HvacSeatCoolerPositions:
             raise ValueError(f"Invalid seat position: {seat_position}")
         return await self._sendInfotainment(
@@ -1753,7 +1745,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def remote_seat_heater_request(
-        self, seat_position: int, seat_heater_level: int
+        self, seat_position: Seat | int, seat_heater_level: Level | int
     ) -> dict[str, Any]:
         """Sets seat heating.
 

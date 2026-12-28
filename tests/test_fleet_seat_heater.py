@@ -8,6 +8,10 @@ from tesla_fleet_api.tesla.vehicle.fleet import VehicleFleet
 
 
 class FleetSeatHeaterTests(IsolatedAsyncioTestCase):
+    def test_legacy_rear_left_back_name(self) -> None:
+        self.assertIs(Seat.REAT_LEFT_BACK, Seat.REAR_LEFT_BACK)
+        self.assertEqual(Seat.REAR_LEFT_BACK, 3)
+
     async def test_front_left_sends_zero_based_seat_position(self) -> None:
         parent = MagicMock()
         parent._request = AsyncMock()

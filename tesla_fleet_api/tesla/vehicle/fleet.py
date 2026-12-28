@@ -337,16 +337,17 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
 
     async def remote_auto_seat_climate_request(
         self,
-        auto_seat_position: int | AutoSeat,
+        auto_seat_position: Seat | AutoSeat | int,
         auto_climate_on: bool,
     ) -> dict[str, Any]:
         """Sets automatic seat heating and cooling.
 
-        ``auto_seat_position`` is 1-indexed (``AutoSeat.FRONT_LEFT`` == 1),
-        matching Tesla's wire values for this endpoint.
+        Pass a ``Seat`` member or a 1-indexed automatic climate position.
         The vehicle can reject remote comfort commands when
         ``climate_state().remote_heater_control_enabled`` is false.
         """
+        if isinstance(auto_seat_position, Seat):
+            auto_seat_position = auto_seat_position.auto_position
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/command/remote_auto_seat_climate_request",
@@ -383,7 +384,9 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
         seat_position: Seat | int,
         seat_cooler_level: Level | int,
     ) -> dict[str, Any]:
-        """Sets seat cooling."""
+        """Sets seat cooling. Fleet REST documents only the two front seats."""
+        if isinstance(seat_position, Seat):
+            seat_position = seat_position.cooling_position
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/command/remote_seat_cooler_request",
