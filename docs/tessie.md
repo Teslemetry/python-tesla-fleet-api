@@ -176,6 +176,11 @@ async def main():
         response = await vehicle.drives(start=1700000000, end=1700100000)
         print(response)
 
+        # Get the driving path for the last 30 days
+        response = await vehicle.path()
+        print(response)
+
+        # Get the driving path for a specific time range
         response = await vehicle.path(start=1700000000, end=1700100000)
         print(response)
 

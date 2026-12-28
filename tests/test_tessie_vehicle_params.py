@@ -461,6 +461,24 @@ class TessieVehicleParameterTests(IsolatedAsyncioTestCase):
         self.assertEqual(params["driver_profile"], "Alex")
         self.assertIs(params["exclude_driver_profile"], False)
 
+    async def test_path_time_range_is_optional(self) -> None:
+        """Omit the time range for Tessie's default or pass explicit dates."""
+        session = MagicMock()
+        response = session.request.return_value.__aenter__.return_value
+        response.ok = True
+        response.content_type = "application/json"
+        response.json = AsyncMock(return_value={})
+        vehicle = Tessie(session, "token").vehicles.create(self.VIN)
+
+        await vehicle.path()
+        self.assertEqual(session.request.call_args.kwargs["params"], {})
+
+        await vehicle.path(start=1700000000, end=1700100000)
+        self.assertEqual(
+            session.request.call_args.kwargs["params"],
+            {"from": 1700000000, "to": 1700100000},
+        )
+
     async def test_map_returns_raw_image_bytes(self) -> None:
         """map should return the PNG bytes through the raw request path."""
 
