@@ -139,6 +139,28 @@ class TessieVehicleParameterTests(IsolatedAsyncioTestCase):
             },
         )
 
+    async def test_trunk_commands_match_tessie_reference(self) -> None:
+        """Each trunk command should use its own endpoint."""
+        for command in (
+            "open_front_trunk",
+            "close_front_trunk",
+            "open_rear_trunk",
+            "close_rear_trunk",
+        ):
+            with self.subTest(command=command):
+                vehicle, request = self.create_vehicle()
+
+                response = await getattr(vehicle, command)(
+                    wait_for_completion=False, max_attempts=2
+                )
+
+                self.assertEqual(response, {"result": True})
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"{self.VIN}/command/{command}",
+                    params={"wait_for_completion": False, "max_attempts": 2},
+                )
+
     async def test_misc_command_parameters_match_tessie_reference(self) -> None:
         """Other corrected Tessie commands should send the documented query params."""
 
