@@ -486,6 +486,56 @@ class TessieStreamTests(IsolatedAsyncioTestCase):
                 cm.output,
             )
 
+    async def test_websocket_stream_logs_frames(self) -> None:
+        """Received TEXT frames are logged at DEBUG with their raw payload."""
+        sent_frame = {
+            "data": [{"key": "Soc", "value": {"doubleValue": 81.45}}],
+            "vin": self.VIN,
+        }
+        received = asyncio.Event()
+
+        async def ws_handler(request: web.Request) -> web.WebSocketResponse:
+            ws = web.WebSocketResponse()
+            await ws.prepare(request)
+            await ws.send_str("not-valid-json")
+            await ws.send_str(json.dumps(sent_frame))
+            async for _ in ws:
+                pass
+            return ws
+
+        server_url = await self._start_ws_server(ws_handler)
+        async with aiohttp.ClientSession() as session:
+            stream = TessieStream(
+                session,
+                "tok",
+                server=server_url,
+                initial_backoff=0.05,
+                max_backoff=0.1,
+            )
+            vehicle = stream.get_vehicle(self.VIN)
+            vehicle.listen_field("Soc", lambda _value: received.set())
+
+            with self.assertLogs("tesla_fleet_api", level="DEBUG") as cm:
+                async with stream:
+                    await asyncio.wait_for(received.wait(), timeout=3.0)
+
+            self.assertTrue(
+                any(
+                    f"Ignoring non-JSON Tessie stream frame for {self.VIN}: not-valid-json"
+                    in line
+                    for line in cm.output
+                ),
+                cm.output,
+            )
+            self.assertTrue(
+                any(
+                    f"Tessie stream frame for {self.VIN}: {json.dumps(sent_frame)}"
+                    in line
+                    for line in cm.output
+                ),
+                cm.output,
+            )
+
     async def test_websocket_stream_reconnects_immediately_after_stable_clean_close(
         self,
     ) -> None:

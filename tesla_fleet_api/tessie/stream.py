@@ -313,12 +313,16 @@ class TessieStreamVehicle:
                     while True:
                         msg = await ws.receive()
                         if msg.type is aiohttp.WSMsgType.TEXT:
+                            LOGGER.debug(
+                                "Tessie stream frame for %s: %s", self.vin, msg.data
+                            )
                             try:
                                 payload = json.loads(msg.data)
                             except ValueError:
                                 LOGGER.debug(
-                                    "Ignoring non-JSON Tessie stream frame for %s",
+                                    "Ignoring non-JSON Tessie stream frame for %s: %s",
                                     self.vin,
+                                    msg.data,
                                 )
                                 continue
                             if isinstance(payload, Mapping):

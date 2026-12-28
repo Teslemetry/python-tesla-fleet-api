@@ -46,6 +46,9 @@ scalars, are returned unchanged and log as `result=success`.
 PINs, passwords and tokens are logged as `[redacted]`. Everything else in a
 request and its response, including VINs and locations, is logged as sent.
 
+`TessieStream` logs each received WebSocket text frame at `DEBUG` with the VIN
+and raw JSON payload, and logs non-JSON frames with their raw text.
+
 `vehicle.map()` is the one method that returns raw bytes (a PNG image). Every
 other method decodes JSON, so `format="csv"` on `drives`, `charges`, `idles`,
 `states` and `charging_invoices` is not supported.
