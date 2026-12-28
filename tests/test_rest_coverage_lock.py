@@ -28,7 +28,6 @@ _PROXY_ONLY = (
     "The signed and Teslemetry classes have it."
 )
 _MANAGED = "Tesla's proxy refuses to sign it and Tesla's command page omits it."
-_ENERGY_READ = "Planned: the four new energy reads are being added."
 
 VEHICLE_NOT_IN_LIBRARY = {
     "close_tonneau": _PROXY_ONLY,
@@ -43,10 +42,6 @@ VEHICLE_NOT_IN_LIBRARY = {
 
 ENERGY_NOT_IN_LIBRARY = {
     "api/1/products": "Not a site endpoint: TeslaFleetApi.products() has it.",
-    "backup_time_remaining": _ENERGY_READ,
-    "charger_live_status": _ENERGY_READ,
-    "site_status": _ENERGY_READ,
-    "tariff_rate": _ENERGY_READ,
 }
 
 VEHICLE_UNDOCUMENTED = {

@@ -25,6 +25,7 @@ from tesla_fleet_api.exceptions import (
     DeviceUnexpectedResponse,
     InvalidCommand,
     InvalidResponse,
+    ResponseError,
     SignedCommandRequired,
 )
 from tesla_fleet_api.tesla.energy_signing import EnergyDeviceSigner
@@ -796,6 +797,18 @@ class EnergySite:
             },
         )
 
+    async def backup_time_remaining(self) -> dict[str, Any]:
+        """Returns estimated hours the home could run on battery if the grid went down.
+
+        The estimate uses remaining energy and recent home load. A value of 42
+        means there is no load; the Tesla app shows this as more than 24 hours.
+        Raises ``VehicleOffline`` (HTTP 408) when the site is offline.
+        """
+        return await self._request(
+            Method.GET,
+            f"api/1/energy_sites/{self.energy_site_id}/backup_time_remaining",
+        )
+
     async def charge_history(
         self,
         start_date: str,
@@ -812,6 +825,17 @@ class EnergySite:
                 "end_date": end_date,
                 "time_zone": time_zone,
             },
+        )
+
+    async def charger_live_status(self) -> dict[str, Any]:
+        """Returns live charging state and power for Wall Connectors and Wall Boxes on the site.
+
+        ``wall_connector_power`` is in watts. Wall Boxes appear under
+        ``wall_boxes`` with ``charger_state`` and ``charger_power_watts``.
+        """
+        return await self._request(
+            Method.GET,
+            f"api/1/energy_sites/{self.energy_site_id}/charger_live_status",
         )
 
     async def energy_history(
@@ -885,6 +909,18 @@ class EnergySite:
             f"api/1/energy_sites/{self.energy_site_id}/site_info",
         )
 
+    async def site_status(self) -> dict[str, Any]:
+        """Returns a status summary of the site: battery percent, battery power, site name, and whether Storm Watch is on.
+
+        Power values are in watts. ``storm_mode_enabled`` is Storm Watch. For
+        live power and grid state use :meth:`live_status`; for configuration
+        use :meth:`site_info`.
+        """
+        return await self._request(
+            Method.GET,
+            f"api/1/energy_sites/{self.energy_site_id}/site_status",
+        )
+
     async def storm_mode(self, enabled: bool) -> dict[str, Any]:
         """Update storm watch participation."""
         return await self._request(
@@ -892,6 +928,24 @@ class EnergySite:
             f"api/1/energy_sites/{self.energy_site_id}/storm_mode",
             json={"enabled": enabled},
         )
+
+    async def tariff_rate(self) -> dict[str, Any] | None:
+        """Returns the rate tariff the site is configured with: utility, plan name, currency, time-of-use periods, and buy and sell prices.
+
+        Returns ``None`` for Tesla Electric sites, which Tesla answers with an
+        empty 200. Sites without a Powerwall Gateway return 400, raised as
+        ``InvalidRequest``.
+        """
+        try:
+            return await self._request(
+                Method.GET,
+                f"api/1/energy_sites/{self.energy_site_id}/tariff_rate",
+            )
+        except ResponseError as e:
+            # An empty body without a JSON content type is refused as non-JSON.
+            if e.status == 200 and e.data == "":
+                return None
+            raise
 
     async def time_of_use_settings(self, settings: dict[str, Any]) -> dict[str, Any]:
         """Update the time of use settings for the energy site."""
