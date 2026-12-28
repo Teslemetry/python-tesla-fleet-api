@@ -14,6 +14,7 @@ from tesla_fleet_api.const import (
     Scope,
     is_valid_region,
 )
+from tesla_fleet_api.exceptions import raise_for_status
 from tesla_fleet_api.tesla import TeslaFleetApi
 
 
@@ -97,14 +98,16 @@ class TeslaFleetOAuth(TeslaFleetApi):
                 "redirect_uri": self.redirect_uri,
             },
         ) as resp:
-            if resp.ok:
-                data = await resp.json()
-                self.refresh_token = data.get("refresh_token")
-                self._access_token = data["access_token"]
-                self.expires = int(time.time()) + data["expires_in"]
-                region = code.split("_")[0].lower()
-                if is_valid_region(region):
-                    self.server = SERVERS.get(region)
+            if not resp.ok:
+                await raise_for_status(resp)
+
+            data = await resp.json()
+            self.refresh_token = data.get("refresh_token")
+            self._access_token = data["access_token"]
+            self.expires = int(time.time()) + data["expires_in"]
+            region = code.split("_")[0].lower()
+            if is_valid_region(region):
+                self.server = SERVERS.get(region)
 
     async def access_token(self) -> str:
         """Get the access token."""
