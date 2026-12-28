@@ -235,10 +235,8 @@ tariff = await energy_site.tariff_rate()
 ```
 
 - `backup_time_remaining()` raises `VehicleOffline` (HTTP 408) when the site is offline.
-- `tariff_rate()` raises `InvalidRequest` (HTTP 400) for a site without a Powerwall
-  Gateway. Tesla answers an empty HTTP 200 for Tesla Electric sites: the method
-  returns `None` if that answer is labelled as JSON, and otherwise raises
-  `ResponseError` with `status` 200.
+- `tariff_rate()` returns `None` for a Tesla Electric site, and raises
+  `InvalidRequest` (HTTP 400) for a site without a Powerwall Gateway.
 
 ## Off-Grid Vehicle Charging Reserve
 

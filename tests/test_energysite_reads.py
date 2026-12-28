@@ -7,8 +7,14 @@ Source: https://developer.tesla.com/docs/fleet-api/endpoints/energy
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+
 from tesla_fleet_api.const import Method
+from tesla_fleet_api.exceptions import ResponseError
 from tesla_fleet_api.tesla.energysite import EnergySite
+from tesla_fleet_api.tesla.fleet import TeslaFleetApi
 
 
 class EnergySiteReadTests(IsolatedAsyncioTestCase):
@@ -45,3 +51,28 @@ class EnergySiteReadTests(IsolatedAsyncioTestCase):
         self.request.assert_awaited_once_with(
             Method.GET, "api/1/energy_sites/12345/tariff_rate"
         )
+
+
+class TariffRateBodyTests(IsolatedAsyncioTestCase):
+    """Tesla documents an empty 200 from tariff_rate for Tesla Electric sites."""
+
+    async def _tariff_rate(self, body: str, content_type: str | None) -> object:
+        async def handler(_: web.Request) -> web.Response:
+            return web.Response(text=body, content_type=content_type)
+
+        app = web.Application()
+        app.router.add_get("/api/1/energy_sites/12345/tariff_rate", handler)
+        async with TestServer(app) as server, aiohttp.ClientSession() as session:
+            api = TeslaFleetApi(
+                session=session, access_token="token", server=str(server.make_url(""))
+            )
+            return await EnergySite(api, 12345).tariff_rate()
+
+    async def test_empty_200_is_none(self) -> None:
+        for content_type in (None, "application/json"):
+            with self.subTest(content_type=content_type):
+                self.assertIsNone(await self._tariff_rate("", content_type))
+
+    async def test_non_json_page_still_raises(self) -> None:
+        with self.assertRaises(ResponseError):
+            await self._tariff_rate("<html>Maintenance</html>", "text/html")

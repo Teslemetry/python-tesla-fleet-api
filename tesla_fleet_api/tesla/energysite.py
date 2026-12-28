@@ -25,6 +25,7 @@ from tesla_fleet_api.exceptions import (
     DeviceUnexpectedResponse,
     InvalidCommand,
     InvalidResponse,
+    ResponseError,
     SignedCommandRequired,
 )
 from tesla_fleet_api.tesla.energy_signing import EnergyDeviceSigner
@@ -928,18 +929,23 @@ class EnergySite:
             json={"enabled": enabled},
         )
 
-    async def tariff_rate(self) -> dict[str, Any]:
+    async def tariff_rate(self) -> dict[str, Any] | None:
         """Returns the rate tariff the site is configured with: utility, plan name, currency, time-of-use periods, and buy and sell prices.
 
-        Tesla Electric sites return an empty 200: ``None`` if it is labelled
-        as JSON, otherwise it raises ``ResponseError`` with ``status`` 200.
-        Sites without a Powerwall Gateway return 400, raised as
+        Returns ``None`` for Tesla Electric sites, which Tesla answers with an
+        empty 200. Sites without a Powerwall Gateway return 400, raised as
         ``InvalidRequest``.
         """
-        return await self._request(
-            Method.GET,
-            f"api/1/energy_sites/{self.energy_site_id}/tariff_rate",
-        )
+        try:
+            return await self._request(
+                Method.GET,
+                f"api/1/energy_sites/{self.energy_site_id}/tariff_rate",
+            )
+        except ResponseError as e:
+            # An empty body without a JSON content type is refused as non-JSON.
+            if e.status == 200 and e.data == "":
+                return None
+            raise
 
     async def time_of_use_settings(self, settings: dict[str, Any]) -> dict[str, Any]:
         """Update the time of use settings for the energy site."""
