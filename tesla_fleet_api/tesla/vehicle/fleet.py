@@ -37,6 +37,18 @@ if TYPE_CHECKING:
 FleetParentT = TypeVar("FleetParentT", bound="TeslaFleetApi")
 
 
+def _schedule_days(days_of_week: str | int) -> str:
+    """Convert a Sunday-first bitmask to the day names used by Fleet REST."""
+    if isinstance(days_of_week, str) and not days_of_week.strip().isdigit():
+        return days_of_week
+
+    mask = int(days_of_week)
+    if not 1 <= mask <= 127:
+        raise ValueError(f"Invalid days of week: {days_of_week}")
+    days = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+    return ",".join(day for i, day in enumerate(days) if mask & (1 << i))
+
+
 class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
     """Class describing the Tesla Fleet API vehicle endpoints and commands."""
 
@@ -854,7 +866,7 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
         if start_time is None and end_time is None:
             raise ValueError("Either start_time or end_time or both must be provided")
         json_payload = {
-            "days_of_week": days_of_week,
+            "days_of_week": _schedule_days(days_of_week),
             "enabled": enabled,
             "end_enabled": end_time is not None,
             "lat": lat,
@@ -891,7 +903,7 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
     ) -> dict[str, Any]:
         """Add or modify a preconditioning schedule."""
         json_payload = {
-            "days_of_week": days_of_week,
+            "days_of_week": _schedule_days(days_of_week),
             "enabled": enabled,
             "lat": lat,
             "lon": lon,
