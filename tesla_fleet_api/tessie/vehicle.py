@@ -985,14 +985,17 @@ class TessieVehicle(VehicleFleet["Tessie"]):
 
     async def path(
         self,
-        start: int,
-        end: int,
+        start: int | None = None,
+        end: int | None = None,
         separate: bool | None = None,
         simplify: bool | None = None,
         details: bool | None = None,
         timezone: str | None = None,
     ) -> dict[str, Any]:
-        """Get driving route during specified timeframe."""
+        """Get the driving path for a given time range.
+
+        Tessie returns the last 30 days if both start and end are omitted.
+        """
         return await self._request(
             Method.GET,
             f"{self.vin}/path",
