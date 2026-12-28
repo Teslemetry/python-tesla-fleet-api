@@ -61,21 +61,35 @@ class Trunk(StrEnum):
     REAR = "rear"
 
 
-class Seat(IntEnum):
+class HeatSeat(IntEnum):
     """Seat positions, 0-indexed, as ``remote_seat_heater_request`` takes them.
 
-    Automatic seat climate is 1-indexed and takes :class:`AutoSeat`.
+    Cooling and automatic climate use :class:`CoolSeat` and :class:`AutoSeat`.
     """
 
     FRONT_LEFT = 0
     FRONT_RIGHT = 1
     REAR_LEFT = 2
-    REAT_LEFT_BACK = 3
+    REAR_LEFT_BACK = 3
+    REAT_LEFT_BACK = REAR_LEFT_BACK  # Legacy spelling.
     REAR_CENTER = 4
     REAR_RIGHT = 5
     REAR_RIGHT_BACK = 6
     THIRD_LEFT = 7
     THIRD_RIGHT = 8
+
+
+# Keep existing imports of the heater positions working.
+Seat = HeatSeat
+
+
+class CoolSeat(IntEnum):
+    """Seat cooling positions. Second-row positions require protocol support."""
+
+    FRONT_LEFT = 1
+    FRONT_RIGHT = 2
+    REAR_LEFT = 3
+    REAR_RIGHT = 4
 
 
 class AutoSeat(IntEnum):

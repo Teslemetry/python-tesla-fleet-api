@@ -38,7 +38,7 @@ from tesla_fleet_api.exceptions import (
     TeslaFleetMessageFaultInvalidTokenOrCounter,
 )
 
-from tesla_fleet_api.tesla.vehicle.vehicle import Vehicle
+from tesla_fleet_api.tesla.vehicle.vehicle import Vehicle, cooling_position
 
 
 from tesla_fleet_api.const import (
@@ -48,6 +48,8 @@ from tesla_fleet_api.const import (
     NavigationOrder,
     Trunk,
     ClimateKeeperMode,
+    CoolSeat,
+    HeatSeat,
     CabinOverheatProtectionTemp,
     SunRoofCommand,
     WindowCommand,
@@ -253,11 +255,12 @@ HvacSeatCoolerLevels = (
     HvacSeatCoolerActions.HvacSeatCoolerLevel_High,
 )
 
-# Keyed by the REST seat_position, which Tesla's vehicle-command proxy reads
-# as the proto enum value (1 front left, 2 front right), not the 0-based Seat.
+# Second-row cooling is an extension in tesla-protocol.
 HvacSeatCoolerPositions: dict[int, HvacSeatCoolerActions.HvacSeatCoolerPosition_E] = {
-    1: HvacSeatCoolerActions.HvacSeatCoolerPosition_FrontLeft,
-    2: HvacSeatCoolerActions.HvacSeatCoolerPosition_FrontRight,
+    CoolSeat.FRONT_LEFT: HvacSeatCoolerActions.HvacSeatCoolerPosition_FrontLeft,
+    CoolSeat.FRONT_RIGHT: HvacSeatCoolerActions.HvacSeatCoolerPosition_FrontRight,
+    CoolSeat.REAR_LEFT: HvacSeatCoolerActions.HvacSeatCoolerPosition_SecondRowLeft,
+    CoolSeat.REAR_RIGHT: HvacSeatCoolerActions.HvacSeatCoolerPosition_SecondRowRight,
 }
 
 HvacClimateKeeperActions = (
@@ -1722,17 +1725,10 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def remote_seat_cooler_request(
-        self, seat_position: int, seat_cooler_level: int
+        self, seat_position: CoolSeat | int, seat_cooler_level: Level | int
     ) -> dict[str, Any]:
         """Sets seat cooling."""
-        # HvacSeatCoolerLevel_Unknown = 0;
-        # HvacSeatCoolerLevel_Off = 1;
-        # HvacSeatCoolerLevel_Low = 2;
-        # HvacSeatCoolerLevel_Med = 3;
-        # HvacSeatCoolerLevel_High = 4;
-        # HvacSeatCoolerPosition_Unknown = 0;
-        # HvacSeatCoolerPosition_FrontLeft = 1;
-        # HvacSeatCoolerPosition_FrontRight = 2;
+        seat_position = cooling_position(seat_position)
         if seat_position not in HvacSeatCoolerPositions:
             raise ValueError(f"Invalid seat position: {seat_position}")
         return await self._sendInfotainment(
@@ -1753,7 +1749,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         )
 
     async def remote_seat_heater_request(
-        self, seat_position: int, seat_heater_level: int
+        self, seat_position: HeatSeat | int, seat_heater_level: Level | int
     ) -> dict[str, Any]:
         """Sets seat heating.
 

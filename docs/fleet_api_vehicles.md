@@ -228,6 +228,29 @@ async def main():
 asyncio.run(main())
 ```
 
+## Seat climate
+
+Use the position enum for each command. For example, the front left seat is
+`HeatSeat.FRONT_LEFT` (0) for heating and `CoolSeat.FRONT_LEFT` (1) for cooling.
+
+```python
+from tesla_fleet_api.const import AutoSeat, CoolSeat, HeatSeat, Level
+
+await vehicle.remote_seat_heater_request(HeatSeat.FRONT_LEFT, Level.LOW)
+await vehicle.remote_seat_cooler_request(CoolSeat.FRONT_RIGHT, Level.MEDIUM)
+await vehicle.remote_auto_seat_climate_request(AutoSeat.FRONT_LEFT, True)
+```
+
+`Seat` is an alias for `HeatSeat`. Integer positions follow the Fleet API
+numbering for each command. For example, `2` selects the rear left heater,
+the front right cooler, or the front right automatic climate control.
+Cooling rejects `Seat` and `HeatSeat` members to avoid selecting a different
+seat with the same number.
+
+Fleet REST documents cooling for the two front seats. Signed and Bluetooth
+commands can also encode `CoolSeat.REAR_LEFT` (3) and `CoolSeat.REAR_RIGHT` (4)
+for vehicles with second-row cooling.
+
 ## Start/Stop Charging
 
 You can start or stop charging a specific vehicle using its VIN:

@@ -9,17 +9,18 @@ from tesla_fleet_api.const import (
     AutoSeat,
     CabinOverheatProtectionTemp,
     ClimateKeeperMode,
+    CoolSeat,
+    HeatSeat,
     Level,
     Method,
     NavigationOrder,
-    Seat,
     SunRoofCommand,
     Trunk,
     VehicleDataEndpoint,
     WindowCommand,
 )
 from tesla_fleet_api.exceptions import VehicleOffline
-from tesla_fleet_api.tesla.vehicle.vehicle import Vehicle
+from tesla_fleet_api.tesla.vehicle.vehicle import Vehicle, cooling_position
 
 DEFAULT_LOCALE = (getlocale()[0] or "en-US").replace("_", "-")
 # A cloud wake typically takes 10-30s to reach "online".
@@ -380,22 +381,22 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
 
     async def remote_seat_cooler_request(
         self,
-        seat_position: Seat | int,
+        seat_position: CoolSeat | int,
         seat_cooler_level: Level | int,
     ) -> dict[str, Any]:
-        """Sets seat cooling."""
+        """Sets seat cooling. Fleet REST documents only the two front seats."""
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/command/remote_seat_cooler_request",
             json={
-                "seat_position": seat_position,
+                "seat_position": cooling_position(seat_position),
                 "seat_cooler_level": seat_cooler_level,
             },
         )
 
     async def remote_seat_heater_request(
         self,
-        seat_position: Seat | int,
+        seat_position: HeatSeat | int,
         seat_heater_level: Level | int,
     ) -> dict[str, Any]:
         """Sets seat heating.
