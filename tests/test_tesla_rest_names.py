@@ -88,6 +88,18 @@ class TeslaRestNamesTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("docs_energy: HTTP 403", problems[0])
 
+    def test_a_fetch_that_times_out_fails_and_checks_the_rest(self) -> None:
+        def slow_vehicle_page(url: str) -> tuple[int, str]:
+            if url.endswith("vehicle-commands"):
+                raise TimeoutError("timed out")
+            return fetch(url)
+
+        problems = check({**STORED, "proxy": ["actuate_trunk"]}, slow_vehicle_page)
+
+        self.assertEqual(len(problems), 2)
+        self.assertIn("docs_vehicle: could not fetch", problems[0])
+        self.assertEqual(problems[1], "proxy: new name media_volume_up is not stored")
+
     def test_an_endpoint_in_unfamiliar_markup_fails(self) -> None:
         page = VEHICLE_PAGE + '<h3 id="new">new</h3><p>POST new</p>'
 

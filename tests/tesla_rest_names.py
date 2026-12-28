@@ -14,6 +14,7 @@ import sys
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
+from http.client import HTTPException
 from pathlib import Path
 
 STORED = Path(__file__).parent / "fixtures" / "tesla_rest_names.json"
@@ -78,7 +79,12 @@ def check(
     """Every difference between the stored names and the published ones."""
     problems: list[str] = []
     for source, (url, parse) in SOURCES.items():
-        status, text = fetch(url)
+        try:
+            status, text = fetch(url)
+        except (OSError, HTTPException) as error:
+            # A timeout or dropped connection must not hide the other sources.
+            problems.append(f"{source}: could not fetch {url}: {error!r}")
+            continue
         if status != 200:
             problems.append(f"{source}: HTTP {status} from {url}")
             continue
