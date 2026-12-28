@@ -1,5 +1,6 @@
 """The OAuth token endpoint follows the region, like the authorize URL."""
 
+import time
 from contextlib import asynccontextmanager
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock
@@ -33,6 +34,22 @@ def _session(urls: list[str]) -> MagicMock:
 
 
 class TestTokenHost(IsolatedAsyncioTestCase):
+    async def test_unexpired_access_token_skips_refresh(self) -> None:
+        urls: list[str] = []
+        api = TeslaFleetOAuth(
+            _session(urls),
+            "na",
+            "id",
+            access_token="saved",
+            refresh_token="refresh",
+            expires=int(time.time()) + 600,
+        )
+
+        await api.check_access_token()
+
+        self.assertEqual(await api.access_token(), "saved")
+        self.assertEqual(urls, [])
+
     async def test_code_exchange_and_refresh(self) -> None:
         for region, expected in (("na", GLOBAL), ("eu", GLOBAL), ("cn", CN)):
             urls: list[str] = []

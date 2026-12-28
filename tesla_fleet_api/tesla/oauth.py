@@ -44,14 +44,13 @@ class TeslaFleetOAuth(TeslaFleetApi):
         self.client_id = client_id
         self._client_secret = client_secret
         self.redirect_uri = redirect_uri
-        self._access_token = access_token
         self.refresh_token = refresh_token
         self.expires = expires
         self._refresh_lock = asyncio.Lock()
 
         super().__init__(
             session,
-            access_token="",
+            access_token=access_token,
             region=region,
         )
 
