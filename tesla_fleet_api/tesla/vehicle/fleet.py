@@ -30,6 +30,16 @@ _NAV_TRIP_ORDERS = {
     NavigationOrder.PREPEND: 2,
     NavigationOrder.APPEND: 3,
 }
+# Tesla's REST command takes the names of ParentalControlsSetting_E, not its numbers.
+_PARENTAL_CONTROLS_SETTINGS = {
+    0: "SpeedLimit",
+    1: "Acceleration",
+    2: "SafetyFeatures",
+    3: "Curfew",
+    4: "BrowserBlocked",
+    5: "TheaterBlocked",
+    6: "ArcadeBlocked",
+}
 
 if TYPE_CHECKING:
     from tesla_fleet_api.tesla.fleet import TeslaFleetApi
@@ -269,6 +279,48 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             Method.POST,
             f"api/1/vehicles/{self.vin}/command/navigation_waypoints_request",
             json={"waypoints": waypoints},
+        )
+
+    async def parental_controls(self, activate: bool, pin: str) -> dict[str, Any]:
+        """Activates or deactivates parental controls with a four-digit PIN."""
+        command = (
+            "parental_controls_activate" if activate else "parental_controls_deactivate"
+        )
+        return await self._request(
+            Method.POST,
+            f"api/1/vehicles/{self.vin}/command/{command}",
+            json={"pin": pin},
+        )
+
+    async def parental_controls_clear_pin_admin(self) -> dict[str, Any]:
+        """Clears the parental controls PIN as admin (fleet manager/owner)."""
+        return await self._request(
+            Method.POST,
+            f"api/1/vehicles/{self.vin}/command/parental_controls_clear_pin_admin",
+        )
+
+    async def parental_controls_enable_setting(
+        self, setting: int, enable: bool
+    ) -> dict[str, Any]:
+        """Enables or disables a parental controls setting.
+
+        ``setting`` is 0=speed_limit, 1=acceleration, 2=safety_features,
+        3=curfew, 4=browser_blocked, 5=theater_blocked, 6=arcade_blocked.
+        """
+        return await self._request(
+            Method.POST,
+            f"api/1/vehicles/{self.vin}/command/parental_controls_enable_setting",
+            json={"setting": _PARENTAL_CONTROLS_SETTINGS[setting], "enable": enable},
+        )
+
+    async def parental_controls_set_speed_limit(
+        self, limit_mph: float
+    ) -> dict[str, Any]:
+        """Sets the parental controls speed limit."""
+        return await self._request(
+            Method.POST,
+            f"api/1/vehicles/{self.vin}/command/parental_controls_set_speed_limit",
+            json={"limit_mph": limit_mph},
         )
 
     async def remote_auto_seat_climate_request(

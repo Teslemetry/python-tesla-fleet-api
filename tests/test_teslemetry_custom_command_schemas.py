@@ -127,7 +127,7 @@ CALLS: dict[str, list[Call]] = {
     "parental_controls": [((True, "1234"), {})],
     "parental_controls_clear_pin": [(("1234",), {})],
     "parental_controls_clear_pin_admin": [((), {})],
-    "parental_controls_enable_setting": [((0, True), {})],
+    "parental_controls_enable_setting": [((setting, True), {}) for setting in range(7)],
     "parental_controls_set_speed_limit": [((65.0,), {})],
     "navigation_gps_destination_request": [
         ((-27.4698, 153.0251, "Brisbane", NavigationOrder.REPLACE), {}),

@@ -58,12 +58,15 @@ _ENERGY_DISPLAY_FORMATS: dict[int, str] = {
     EnergyDisplayFormat.PERCENTAGE: "percentage",
     EnergyDisplayFormat.DISTANCE: "distance",
 }
-# ParentalControlsSetting_E numbers from 0; the route takes only these four.
+# In the order of ParentalControlsSetting_E, which numbers from 0.
 _PARENTAL_CONTROLS_SETTINGS = {
     0: "speed_limit",
     1: "acceleration",
     2: "safety_features",
     3: "curfew",
+    4: "browser_blocked",
+    5: "theater_blocked",
+    6: "arcade_blocked",
 }
 
 
@@ -633,7 +636,11 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
     async def parental_controls_enable_setting(
         self, setting: int, enable: bool
     ) -> dict[str, Any]:
-        """Enables or disables a parental controls setting (0=speed_limit, 1=acceleration, 2=safety_features, 3=curfew)."""
+        """Enables or disables a parental controls setting.
+
+        ``setting`` is 0=speed_limit, 1=acceleration, 2=safety_features,
+        3=curfew, 4=browser_blocked, 5=theater_blocked, 6=arcade_blocked.
+        """
         return await self._request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/custom_command/parental_controls_enable_setting",

@@ -17,11 +17,12 @@ from __future__ import annotations
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
-from tesla_fleet_api.const import NavigationOrder
+from tesla_fleet_api.const import Method, NavigationOrder
 from tesla_fleet_api.tesla.vehicle.bluetooth import VehicleBluetooth
 from tesla_fleet_api.tesla.vehicle.fleet import VehicleFleet
 from tesla_protocol.command.car_server_pb2 import (
     Action,
+    ParentalControlsEnableSettingsAction,
     RemoteNavTripOrder_E,
     VehicleAction,
 )
@@ -369,3 +370,34 @@ class ScheduleNameParityTests(MockedBleTransportTestCase):
         )
         schedule = _sent_vehicle_action(ble, send).addPreconditionScheduleAction
         self.assertEqual(schedule.name, "Commute")
+
+
+class ParentalControlsSettingParityTests(MockedBleTransportTestCase):
+    """One setting number means the same setting on both transports.
+
+    Intent: Tesla's REST command takes the protobuf enum's names, while the
+    signed command takes its numbers.
+    """
+
+    async def test_every_setting_means_the_same_on_both_transports(self) -> None:
+        for (
+            name,
+            number,
+        ) in ParentalControlsEnableSettingsAction.ParentalControlsSetting_E.items():
+            with self.subTest(setting=name):
+                cloud, request = _make_fleet_vehicle(self.VIN)
+                await cloud.parental_controls_enable_setting(number, False)
+                request.assert_awaited_once_with(
+                    Method.POST,
+                    f"api/1/vehicles/{self.VIN}/command/parental_controls_enable_setting",
+                    json={"setting": name, "enable": False},
+                )
+
+                ble, send = self.make_vehicle()
+                send.return_value = infotainment_action_ok_reply()
+                await ble.parental_controls_enable_setting(number, False)
+                action = _sent_vehicle_action(
+                    ble, send
+                ).parentalControlsEnableSettingsAction
+                self.assertEqual(action.setting, number)
+                self.assertFalse(action.enable)
