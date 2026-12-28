@@ -337,7 +337,7 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             Method.POST,
             f"api/1/vehicles/{self.vin}/command/remote_seat_heater_request",
             json={
-                "heater": seat_position,
+                "seat_position": seat_position,
                 "level": seat_heater_level,
             },
         )
