@@ -204,6 +204,12 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             Method.POST, f"api/1/vehicles/{self.vin}/command/media_volume_down"
         )
 
+    async def media_volume_up(self) -> dict[str, Any]:
+        """Turns the volume up by one."""
+        return await self._request(
+            Method.POST, f"api/1/vehicles/{self.vin}/command/media_volume_up"
+        )
+
     async def navigation_gps_request(
         self, lat: float, lon: float, order: NavigationOrder = NavigationOrder.REPLACE
     ) -> dict[str, Any]:
