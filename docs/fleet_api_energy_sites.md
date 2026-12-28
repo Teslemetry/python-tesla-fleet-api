@@ -216,6 +216,30 @@ async def main():
 asyncio.run(main())
 ```
 
+## Backup Time, Charger, Status and Tariff Reads
+
+Four more reads take no arguments:
+
+| Method | Returns |
+| --- | --- |
+| `backup_time_remaining()` | Estimated hours the home could run on battery if the grid went down. 42 means there is no load. |
+| `charger_live_status()` | Live charging state and power, in watts, for Wall Connectors and Wall Boxes. |
+| `site_status()` | Summary of battery percent, battery power in watts, site name, and whether Storm Watch is on. |
+| `tariff_rate()` | The configured rate tariff: utility, plan name, currency, time-of-use periods, and buy and sell prices. |
+
+```python
+backup_time = await energy_site.backup_time_remaining()
+chargers = await energy_site.charger_live_status()
+status = await energy_site.site_status()
+tariff = await energy_site.tariff_rate()
+```
+
+- `backup_time_remaining()` raises `VehicleOffline` (HTTP 408) when the site is offline.
+- `tariff_rate()` raises `InvalidRequest` (HTTP 400) for a site without a Powerwall
+  Gateway. Tesla answers an empty HTTP 200 for Tesla Electric sites: the method
+  returns `None` if that answer is labelled as JSON, and otherwise raises
+  `ResponseError` with `status` 200.
+
 ## Off-Grid Vehicle Charging Reserve
 
 You can adjust the off-grid vehicle charging backup reserve for a specific energy site using its ID:
