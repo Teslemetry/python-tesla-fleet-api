@@ -721,6 +721,46 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             Method.GET, f"api/1/vehicles/{self.vin}/service_data"
         )
 
+    async def service_history(
+        self,
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> dict[str, Any]:
+        """Returns one page of the vehicle's finished service visits, newest first.
+
+        ``per_page`` is 1 to 50 and Tesla's default is 20. Read pages until
+        ``pagination.next`` is null: ``pagination.count`` and
+        ``pagination.pages`` are always null. De-duplicate by
+        ``service_visit_id``, because a visit that completes during a read can
+        show on two pages.
+
+        Raises ``Forbidden`` (403) when Tesla has no ownership start date for the
+        vehicle.
+
+        Teslemetry serves this only on teslemetry.com's API, not on the
+        teslemetry.pro business API. Tessie does not list this endpoint.
+        """
+        return await self._request(
+            Method.GET,
+            f"api/1/vehicles/{self.vin}/service_history",
+            {"page": page, "per_page": per_page},
+        )
+
+    async def service_visit(self, service_visit_id: int) -> dict[str, Any]:
+        """Returns one service visit with the work performed and its cost.
+
+        ``service_visit_id`` comes from ``service_history``; any other raises
+        ``NotFound`` (404). ``cost`` can be null and ``work_items`` empty, such as
+        when the visit has no final invoice.
+
+        Teslemetry serves this only on teslemetry.com's API, not on the
+        teslemetry.pro business API. Tessie does not list this endpoint.
+        """
+        return await self._request(
+            Method.GET,
+            f"api/1/vehicles/{self.vin}/service_history/{service_visit_id}",
+        )
+
     async def share_invites(self) -> dict[str, Any]:
         """Returns the share invites for a vehicle."""
         return await self._request(Method.GET, f"api/1/vehicles/{self.vin}/invitations")
@@ -767,6 +807,24 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
             Method.GET,
             f"api/1/vehicles/{self.vin}/vehicle_data",
             {"endpoints": endpoint_payload},
+        )
+
+    async def vehicle_data_cached(self) -> dict[str, Any]:
+        """Returns the last vehicle data the vehicle reported to Tesla, never waking it.
+
+        The response has a subset of the ``vehicle_data`` keys in
+        ``charge_state``, ``climate_state``, ``gui_settings`` and
+        ``vehicle_state``, and never location or media. It can be hours old:
+        check the ``timestamp`` of each block.
+
+        Raises ``NotFound`` (404) when Tesla has no cached data for the vehicle,
+        and ``PreconditionFailed`` (412) when the vehicle does not support it.
+
+        Teslemetry serves this on both the teslemetry.com and teslemetry.pro
+        APIs. Tessie does not list this endpoint.
+        """
+        return await self._request(
+            Method.GET, f"api/1/vehicles/{self.vin}/vehicle_data_cached"
         )
 
     # Polls the vehicle endpoint, not the wake endpoint, which is rate limited.
