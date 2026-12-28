@@ -70,6 +70,10 @@ the publish approval. Keep `release.yml` a plain top-level workflow, never
   unwrapped `VehicleAction`/`GetVehicleData` field. On a `tesla-protocol` bump,
   wrap each new field. Allowlist a field only with a written reason, in one of
   the reasoned sets; never special-case it in the test logic.
+- REST coverage: `tests/test_rest_coverage_lock.py` fails on a Tesla command
+  or energy name with no `VehicleFleet`/`EnergySite` method and no reason. The
+  weekly `tesla-rest-names.yml` run reports changes to add to
+  `tests/fixtures/tesla_rest_names.json`.
 - A protobuf `EnumTypeWrapper` is not callable like an `IntEnum`; pass its values.
 - Typed accessors over undocumented raw-dict responses: check `key in payload`,
   never `payload.get(key) or default`. A `None` body or unknown shape raises

@@ -1,0 +1,20 @@
+name: Tesla REST names
+
+# Never a required check: it fails when Tesla changes, not when this repository
+# does.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Compare stored names with Tesla's
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Fetch Tesla's docs and proxy
+        run: python3 tests/tesla_rest_names.py
