@@ -61,10 +61,11 @@ class Trunk(StrEnum):
     REAR = "rear"
 
 
-class HeatSeat(IntEnum):
-    """Seat positions, 0-indexed, as ``remote_seat_heater_request`` takes them.
+class Seat(IntEnum):
+    """Seat positions for heating, cooling and automatic climate.
 
-    Cooling and automatic climate use :class:`CoolSeat` and :class:`AutoSeat`.
+    Values follow Fleet heater numbering. Pass the member itself to other
+    commands so they can translate the position.
     """
 
     FRONT_LEFT = 0
@@ -78,29 +79,43 @@ class HeatSeat(IntEnum):
     THIRD_LEFT = 7
     THIRD_RIGHT = 8
 
+    @property
+    def cooling_position(self) -> int:
+        """Return the Fleet cooling position for this seat."""
+        try:
+            return _COOLING_POSITIONS[self]
+        except KeyError:
+            raise ValueError(f"{self.name} does not support seat cooling") from None
 
-# Keep existing imports of the heater positions working.
-Seat = HeatSeat
-
-
-class CoolSeat(IntEnum):
-    """Seat cooling positions. Second-row positions require protocol support."""
-
-    FRONT_LEFT = 1
-    FRONT_RIGHT = 2
-    REAR_LEFT = 3
-    REAR_RIGHT = 4
+    @property
+    def auto_position(self) -> int:
+        """Return the Fleet automatic climate position for this seat."""
+        try:
+            return _AUTO_POSITIONS[self]
+        except KeyError:
+            raise ValueError(
+                f"{self.name} does not support automatic climate"
+            ) from None
 
 
 class AutoSeat(IntEnum):
-    """Auto Climate Seat positions, 1-indexed.
-
-    ``remote_auto_seat_climate_request`` takes these on every transport; a
-    :class:`Seat` passed there is off by one.
-    """
+    """Fleet automatic seat climate positions, 1-indexed."""
 
     FRONT_LEFT = 1
     FRONT_RIGHT = 2
+
+
+_COOLING_POSITIONS = {
+    Seat.FRONT_LEFT: 1,
+    Seat.FRONT_RIGHT: 2,
+    Seat.REAR_LEFT: 3,
+    Seat.REAR_RIGHT: 4,
+}
+
+_AUTO_POSITIONS = {
+    Seat.FRONT_LEFT: AutoSeat.FRONT_LEFT,
+    Seat.FRONT_RIGHT: AutoSeat.FRONT_RIGHT,
+}
 
 
 class VehicleImageType(IntEnum):

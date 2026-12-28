@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Generic, TypeVar
 
-from tesla_fleet_api.const import CoolSeat, HeatSeat
-
 if TYPE_CHECKING:
     from tesla_fleet_api.tesla.tesla import Tesla
 
@@ -19,13 +17,6 @@ MODELS = {
     "T": "Semi",
     "A": "Cybercab",
 }
-
-
-def cooling_position(position: CoolSeat | int) -> int:
-    """Keep Fleet cooling IDs unchanged and reject ambiguous heater positions."""
-    if isinstance(position, HeatSeat):
-        raise ValueError("Use CoolSeat or an integer cooling position, not HeatSeat")
-    return position
 
 
 class Vehicle(Generic[ParentT]):
