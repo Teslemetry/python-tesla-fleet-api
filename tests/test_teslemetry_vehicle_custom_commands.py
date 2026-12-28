@@ -393,6 +393,9 @@ class CustomCommandRequestShapeTests(IsolatedAsyncioTestCase):
             (1, "acceleration"),
             (2, "safety_features"),
             (3, "curfew"),
+            (4, "browser_blocked"),
+            (5, "theater_blocked"),
+            (6, "arcade_blocked"),
         ):
             with self.subTest(value=value):
                 request.reset_mock()

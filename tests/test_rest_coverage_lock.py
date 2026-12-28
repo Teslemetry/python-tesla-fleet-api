@@ -23,7 +23,6 @@ from tesla_fleet_api.tesla.vehicle.fleet import VehicleFleet
 # VehicleFleet reads the model from the VIN.
 _VIN = "5YJ30000000000000"
 
-_PARENTAL = "Planned: parental controls are being added to the REST class."
 _PROXY_ONLY = (
     "Only the proxy names it, not Tesla's command page. "
     "The signed and Teslemetry classes have it."
@@ -32,11 +31,6 @@ _MANAGED = "Tesla's proxy refuses to sign it and Tesla's command page omits it."
 _ENERGY_READ = "Planned: the four new energy reads are being added."
 
 VEHICLE_NOT_IN_LIBRARY = {
-    "parental_controls_activate": _PARENTAL,
-    "parental_controls_clear_pin_admin": _PARENTAL,
-    "parental_controls_deactivate": _PARENTAL,
-    "parental_controls_enable_setting": _PARENTAL,
-    "parental_controls_set_speed_limit": _PARENTAL,
     "close_tonneau": _PROXY_ONLY,
     "open_tonneau": _PROXY_ONLY,
     "stop_tonneau": _PROXY_ONLY,
@@ -76,6 +70,9 @@ _ARGUMENTS: dict[str, dict[str, Any]] = {
     "set_wall_connector_charge_schedule": {"start_seconds": 1, "end_seconds": 2},
 }
 
+# Methods whose path depends on an argument, with the value for the other path.
+_OTHER_PATH: dict[str, dict[str, Any]] = {"parental_controls": {"activate": False}}
+
 
 class _RecordingParent:
     def __init__(self) -> None:
@@ -102,11 +99,15 @@ async def _call_every_method(target: object) -> None:
             if parameter.default is parameter.empty
         }
         arguments.update(_ARGUMENTS.get(name, {}))
-        try:
-            await method(**arguments)
-        except TeslaFleetError:
-            # A signed-only method without a key, or the empty reply.
-            pass
+        calls = [arguments]
+        if name in _OTHER_PATH:
+            calls.append(arguments | _OTHER_PATH[name])
+        for call in calls:
+            try:
+                await method(**call)
+            except TeslaFleetError:
+                # A signed-only method without a key, or the empty reply.
+                pass
 
 
 class RestCoverageLockTests(IsolatedAsyncioTestCase):

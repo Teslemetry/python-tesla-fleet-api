@@ -2781,7 +2781,11 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
     async def parental_controls_enable_setting(
         self, setting: int, enable: bool
     ) -> dict[str, Any]:
-        """Enables or disables a parental controls setting (0=speed_limit, 1=acceleration, 2=safety_features, 3=curfew)."""
+        """Enables or disables a parental controls setting.
+
+        ``setting`` is 0=speed_limit, 1=acceleration, 2=safety_features,
+        3=curfew, 4=browser_blocked, 5=theater_blocked, 6=arcade_blocked.
+        """
         return await self._sendInfotainment(
             Action(
                 vehicleAction=VehicleAction(

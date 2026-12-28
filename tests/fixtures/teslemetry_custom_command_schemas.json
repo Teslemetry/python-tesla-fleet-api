@@ -2,7 +2,7 @@
   "_provenance": {
     "source": "https://api.teslemetry.com/openapi.yaml",
     "info_version": "2.0.0",
-    "sha256": "dd0de33bba876a8c10303bbd1cd8d7866a19dbe34dbb7236fc9ef4672ba5e68e"
+    "sha256": "bb0c72130b36598b021e25b04695279bfbbd23a19c52ac9fc7143d16f457dac8"
   },
   "routes": {
     "GET charge_on_solar": {
@@ -335,7 +335,10 @@
               "speed_limit",
               "acceleration",
               "safety_features",
-              "curfew"
+              "curfew",
+              "browser_blocked",
+              "theater_blocked",
+              "arcade_blocked"
             ]
           },
           "enable": {
