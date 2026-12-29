@@ -22,7 +22,7 @@ from tesla_fleet_api.teslemetry.teslemetry import Teslemetry
 from tesla_fleet_api.tessie.tessie import Tessie
 
 LOGGER_NAME = "tesla_fleet_api"
-VIN = "5YJ3E1EA7PF612648"
+VIN = "5YJXCAE43LF123456"
 OK = {"response": {"result": True, "reason": ""}}
 
 

@@ -1,7 +1,6 @@
 """Charging command group (PR-5) over the mocked BLE transport.
 
-Live-verified against the test car (VIN LRW3F7EK4NC716336, m5-btproxy,
-plugged in throughout) per-command status:
+Live-verified against the test car (plugged in throughout) per-command status:
 
 - Fully live-verified snapshot->act->verify->restore->confirm, in a single
   BLE session: ``set_charge_limit``, ``charge_max_range``, ``charge_stop``,

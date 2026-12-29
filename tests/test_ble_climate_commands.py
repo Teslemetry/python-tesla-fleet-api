@@ -1,7 +1,6 @@
 """Climate command group (PR-4) over the mocked BLE transport.
 
-Live-verified against the test car (VIN LRW3F7EK4NC716336, m5-btproxy)
-per-command status:
+Live-verified against the test car per-command status:
 
 - Fully live-verified snapshot->act->verify->restore->confirm:
   ``auto_conditioning_start``, ``auto_conditioning_stop``, ``set_temps``,

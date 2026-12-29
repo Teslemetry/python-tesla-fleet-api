@@ -855,7 +855,7 @@ class EmptyTagHandshakeRetryTests(IsolatedAsyncioTestCase):
         self.assertTrue(msg.signature_data.HasField("session_info_tag"))
         self.assertEqual(msg.signature_data.session_info_tag.tag, b"")
         self.assertEqual(msg.SerializeToString(), CAPTURED_EMPTY_TAG_REPLY)
-        commands = _make_commands(vin="LRW3F7EK4NC716336")
+        commands = _make_commands()
         with self.assertRaises(SessionInfoAuthenticationFault) as ctx:
             commands.validate_msg(msg, msg.request_uuid)
         self.assertIn("missing its authentication tag", str(ctx.exception.data))
