@@ -1425,7 +1425,7 @@ async def raise_for_status(resp: aiohttp.ClientResponse) -> None:
     elif resp.status == 409:
         if error == EnergySiteNotPaired.key:
             raise EnergySiteNotPaired(data)
-        raise Conflict(data)
+        raise Conflict(data if data is not None else await resp.text())
     elif resp.status == 412:
         raise PreconditionFailed(data)
     elif resp.status == 421:

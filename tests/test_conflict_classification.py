@@ -75,8 +75,9 @@ class ConflictClassificationTests(IsolatedAsyncioTestCase):
         self.assertIs(type(ctx.exception), Conflict)
         self.assertEqual(ctx.exception.data, VEHICLE_NOT_PAIRED)
 
-    async def test_conflict_without_json_is_still_a_conflict(self) -> None:
+    async def test_conflict_without_json_keeps_its_text(self) -> None:
         site = (await self._api(None)).energySites.create(SITE_ID)
         with self.assertRaises(Conflict) as ctx:
             await site.resume_battery_operation()
         self.assertIs(type(ctx.exception), Conflict)
+        self.assertEqual(ctx.exception.data, "Conflict")
