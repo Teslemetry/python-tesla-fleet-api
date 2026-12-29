@@ -258,8 +258,8 @@ class TeslemetryEnergySite(EnergySite):
     sent through Teslemetry's ``device_command`` route. Without a key, a
     command uses its Teslemetry route. Apart from the pre-pairing reads and the
     authorized-client routes, that route signs with Teslemetry's own key, which
-    must be verified on the gateway, or it answers 409
-    ``energy_site_not_paired`` and sends nothing.
+    must be verified on the gateway, or it sends nothing and the command
+    raises ``EnergySiteNotPaired``.
     """
 
     async def _unsigned_command(
@@ -687,8 +687,8 @@ class TeslemetryEnergySite(EnergySite):
 
         With a signing key this signs the command with that key. Without one
         it calls the Teslemetry route, which signs with Teslemetry's own key
-        and answers 409 ``energy_site_not_paired`` until that key is verified
-        on the gateway.
+        and raises ``EnergySiteNotPaired`` until that key is verified on the
+        gateway.
         """
         if self._signer is not None:
             return await super().dispatch_battery_power(power_watts, duration_seconds)
@@ -707,8 +707,8 @@ class TeslemetryEnergySite(EnergySite):
 
         With a signing key this signs the command with that key. Without one
         it calls the Teslemetry route, which signs with Teslemetry's own key
-        and answers 409 ``energy_site_not_paired`` until that key is verified
-        on the gateway.
+        and raises ``EnergySiteNotPaired`` until that key is verified on the
+        gateway.
         """
         if self._signer is not None:
             return await super().resume_battery_operation()

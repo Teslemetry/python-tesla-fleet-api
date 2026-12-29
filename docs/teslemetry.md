@@ -689,7 +689,9 @@ envelope. `get_cellular_info()`, `check_for_update()`,
 `check_for_update_urgency()`, `check_internet()`, `get_backup_events()` and
 `get_teg_config()` are signed by Teslemetry, so Teslemetry's key must be
 verified on the gateway; otherwise the route returns 409
-`energy_site_not_paired`. If the site was created with a signing `private_key`
+`energy_site_not_paired` and the method raises
+`tesla_fleet_api.exceptions.EnergySiteNotPaired`. Any other 409 raises its base
+class, `Conflict`. If the site was created with a signing `private_key`
 and `din`, every method below except the pre-pairing reads
 `get_system_info()`, `raw_networking_status()` and
 `get_signed_commands_public_key()` signs with that key and goes through
