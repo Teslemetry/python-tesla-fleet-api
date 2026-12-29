@@ -27,7 +27,7 @@ from tesla_fleet_api.tessie.stream import (
 class TessieStreamTests(IsolatedAsyncioTestCase):
     """Tests for TessieStream decoding, listeners, reconnects, and error handling."""
 
-    VIN = "5YJ3E1EA7PF612648"
+    VIN = "5YJXCAE43LF123456"
 
     async def _start_ws_server(self, handler: Any) -> str:
         app = web.Application()
