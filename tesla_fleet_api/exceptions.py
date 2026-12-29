@@ -320,6 +320,30 @@ class VehicleOffline(TeslaFleetError):
     status = 408
 
 
+class Conflict(TeslaFleetError):
+    """The request conflicts with the current state of the vehicle, site or account."""
+
+    message = (
+        "The request conflicts with the current state of the vehicle, site or account."
+    )
+    status = 409
+
+
+class EnergySiteNotPaired(Conflict):  # Teslemetry specific
+    """Teslemetry's own key is not verified on the energy gateway, so it sent nothing.
+
+    This is not the key a client signs with, nor the one paired for local
+    control: Teslemetry's key is paired in the Teslemetry console, or with
+    ``TeslemetryEnergySite.add_authorized_client`` and no ``public_key``.
+    """
+
+    message = (
+        "Teslemetry's key is not paired with this energy site. "
+        "Pair it in the Teslemetry console."
+    )
+    key = "energy_site_not_paired"
+
+
 class PreconditionFailed(TeslaFleetError):
     """A condition has not been met to process the request."""
 
@@ -1398,6 +1422,10 @@ async def raise_for_status(resp: aiohttp.ClientResponse) -> None:
         raise NotAcceptable(data)
     elif resp.status == 408:
         raise VehicleOffline(data)
+    elif resp.status == 409:
+        if error == EnergySiteNotPaired.key:
+            raise EnergySiteNotPaired(data)
+        raise Conflict(data)
     elif resp.status == 412:
         raise PreconditionFailed(data)
     elif resp.status == 421:
