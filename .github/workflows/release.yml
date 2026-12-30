@@ -2,8 +2,17 @@ name: Release gate & publish
 
 on:
   push:
+    branches:
+      - main
+    # Fallback, for when the run from main could not publish or finish.
     tags:
       - "v*.*.*"
+
+# One run at a time, so a tag pushed while main is publishing waits for it.
+# queue: max, because by default a newer waiting run cancels an older one.
+concurrency:
+  group: release
+  queue: max
 
 env:
   PACKAGE_DIR: tesla_fleet_api
@@ -12,8 +21,24 @@ env:
   ENVIRONMENT_NAME: pypi
 
 jobs:
+  plan:
+    name: Decide whether to release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Compare the version with tags and PyPI
+        id: plan
+        run: python3 .github/scripts/release_plan.py
+
   gate:
     name: Full CI gate
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,10 +86,13 @@ jobs:
           path: dist/
       - name: Publish distribution to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          # The fallback tag finishes a run that stopped after uploading.
+          skip-existing: ${{ github.ref_type == 'tag' }}
 
   github-release:
     name: Upload distribution to GitHub Release
-    needs: publish-to-pypi
+    needs: [plan, publish-to-pypi]
     runs-on: ubuntu-latest
     permissions:
       contents: write # mandatory for making GitHub Releases
@@ -77,15 +105,12 @@ jobs:
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        # Creates the tag when the run came from main. A tag made with
+        # GITHUB_TOKEN starts no second run of this workflow.
         run: >-
-          gh release create
-          '${{ github.ref_name }}'
-          --repo '${{ github.repository }}'
+          gh release view "$TAG" ||
+          gh release create "$TAG" dist/*
+          --target "$GITHUB_SHA"
           --generate-notes
-      - name: Upload artifacts to GitHub Release
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: >-
-          gh release upload
-          '${{ github.ref_name }}' dist/**
-          --repo '${{ github.repository }}'
