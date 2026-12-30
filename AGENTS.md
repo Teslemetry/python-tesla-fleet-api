@@ -31,13 +31,14 @@ through its `conftest.py`. BLE command tests build on `MockedBleTransportTestCas
 
 ## Release
 
-No release automation; the `release` skill has the steps. Bump `version` in
-`pyproject.toml` and `__version__` in `tesla_fleet_api/__init__.py`, run `uv lock`
-(CI uses `uv sync --locked`), and merge a `Bump version to X.Y.Z` PR that changes
-only those three files. Then push a `vX.Y.Z` tag on the merge commit.
+Merging a version-bump PR publishes it. Bump `version` in `pyproject.toml` and
+`__version__` in `tesla_fleet_api/__init__.py`, run `uv lock` (CI uses
+`uv sync --locked`), and merge a `Bump version to X.Y.Z` PR that changes only
+those three files. When `main` holds a version with no `vX.Y.Z` tag,
 `release.yml` publishes to PyPI via OIDC trusted publishing in the `pypi`
-environment, which has **no required reviewers**: merging the version-bump PR is
-the publish approval. Keep `release.yml` a plain top-level workflow, never
+environment, then creates the tag and the GitHub release. That environment has
+**no required reviewers**: merging the version-bump PR is the publish approval.
+Keep `release.yml` a plain top-level workflow, never
 `workflow_call` — the trusted publisher is bound to `release.yml` + `pypi`.
 
 ## Dependencies
