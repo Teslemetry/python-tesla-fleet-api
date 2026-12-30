@@ -1,7 +1,7 @@
-"""Energy site reads that take no arguments.
+"""Energy site reads: the request each one sends.
 
-Intent: each method reads the path Tesla documents for it.
-Source: https://developer.tesla.com/docs/fleet-api/endpoints/energy
+Source, unless a class names its own:
+https://developer.tesla.com/docs/fleet-api/endpoints/energy
 """
 
 from unittest import IsolatedAsyncioTestCase
@@ -51,6 +51,45 @@ class EnergySiteReadTests(IsolatedAsyncioTestCase):
         self.request.assert_awaited_once_with(
             Method.GET, "api/1/energy_sites/12345/tariff_rate"
         )
+
+
+class UndocumentedHistoryTests(IsolatedAsyncioTestCase):
+    """Each method asks calendar_history for its own kind, with energy_history's arguments.
+
+    Source: the request to read the four kinds Tesla answers but does not
+    document. Kinds as Tesla's North America server accepted them on 2026-12-31.
+    """
+
+    async def test_sends_kind_and_arguments(self) -> None:
+        for method, kind in (
+            ("self_consumption_history", "self_consumption"),
+            ("power_history", "power"),
+            ("soe_history", "soe"),
+            ("savings_history", "savings"),
+        ):
+            with self.subTest(method=method):
+                parent = MagicMock()
+                parent._request = AsyncMock(return_value={"response": {}})
+                site = EnergySite(parent, 12345)
+
+                await getattr(site, method)(
+                    "day",
+                    "2026-12-29T00:00:00+10:00",
+                    "2026-12-29T23:59:59+10:00",
+                    "Australia/Brisbane",
+                )
+
+                parent._request.assert_awaited_once_with(
+                    Method.GET,
+                    "api/1/energy_sites/12345/calendar_history",
+                    params={
+                        "kind": kind,
+                        "start_date": "2026-12-29T00:00:00+10:00",
+                        "end_date": "2026-12-29T23:59:59+10:00",
+                        "period": "day",
+                        "time_zone": "Australia/Brisbane",
+                    },
+                )
 
 
 class TariffRateBodyTests(IsolatedAsyncioTestCase):

@@ -858,6 +858,102 @@ class EnergySite:
             },
         )
 
+    async def _undocumented_history(
+        self,
+        kind: str,
+        period: TeslaEnergyPeriod | str | None,
+        start_date: str | None,
+        end_date: str | None,
+        time_zone: str | None,
+    ) -> dict[str, Any]:
+        """Read a ``calendar_history`` kind that Tesla answers but does not document."""
+        return await self._request(
+            Method.GET,
+            f"api/1/energy_sites/{self.energy_site_id}/calendar_history",
+            params={
+                "kind": kind,
+                "start_date": start_date,
+                "end_date": end_date,
+                "period": period,
+                "time_zone": time_zone,
+            },
+        )
+
+    async def self_consumption_history(
+        self,
+        period: TeslaEnergyPeriod | str | None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        time_zone: str | None = None,
+    ) -> dict[str, Any]:
+        """Returns the share of the home's energy use that solar and battery supplied.
+
+        ``response.time_series`` entries hold ``timestamp``, ``solar`` and
+        ``battery``, the last two in whole percent.
+
+        Tesla does not document this kind: it may change, or be missing for a site.
+        """
+        return await self._undocumented_history(
+            "self_consumption", period, start_date, end_date, time_zone
+        )
+
+    async def power_history(
+        self,
+        period: TeslaEnergyPeriod | str | None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        time_zone: str | None = None,
+    ) -> dict[str, Any]:
+        """Returns the site's power flows over time.
+
+        ``response.time_series`` entries hold ``timestamp``, ``solar_power``,
+        ``battery_power``, ``grid_power``, ``grid_services_power`` and
+        ``generator_power``, all in watts.
+
+        Tesla does not document this kind: it may change, or be missing for a site.
+        """
+        return await self._undocumented_history(
+            "power", period, start_date, end_date, time_zone
+        )
+
+    async def soe_history(
+        self,
+        period: TeslaEnergyPeriod | str | None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        time_zone: str | None = None,
+    ) -> dict[str, Any]:
+        """Returns the battery's state of energy over time.
+
+        ``response.time_series`` entries hold ``timestamp`` and ``soe``, in
+        percent.
+
+        Tesla does not document this kind: it may change, or be missing for a site.
+        """
+        return await self._undocumented_history(
+            "soe", period, start_date, end_date, time_zone
+        )
+
+    async def savings_history(
+        self,
+        period: TeslaEnergyPeriod | str | None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        time_zone: str | None = None,
+    ) -> dict[str, Any]:
+        """Returns Tesla's estimate of the site's savings.
+
+        Unlike the other histories, ``response`` is itself a list, with a
+        ``count`` beside it. Entries hold ``timestamp``, ``value`` and ``cost``.
+        ``value`` is money, estimated by Tesla from the customer's rate plan; the
+        response names no currency. What ``cost`` means is unknown.
+
+        Tesla does not document this kind: it may change, or be missing for a site.
+        """
+        return await self._undocumented_history(
+            "savings", period, start_date, end_date, time_zone
+        )
+
     async def grid_import_export(
         self,
         disallow_charge_from_grid_with_solar_installed: bool | None = None,
