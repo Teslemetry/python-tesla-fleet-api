@@ -50,9 +50,15 @@ VEHICLE_UNDOCUMENTED = {
     "batch_remove_precondition_schedules": "On neither Tesla's page nor its proxy.",
 }
 
+_HISTORY_KIND = "Tesla answers this kind, but its page lists only backup and energy."
+
 ENERGY_UNDOCUMENTED = {
     "command": "Carries unsigned energy device commands.",
     "device_command": "Carries signed energy device commands.",
+    "calendar_history?kind=self_consumption": _HISTORY_KIND,
+    "calendar_history?kind=power": _HISTORY_KIND,
+    "calendar_history?kind=soe": _HISTORY_KIND,
+    "calendar_history?kind=savings": _HISTORY_KIND,
 }
 
 # Arguments for the methods that refuse to send a request without them.

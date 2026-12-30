@@ -160,6 +160,33 @@ async def main():
 asyncio.run(main())
 ```
 
+## Undocumented History Kinds
+
+Tesla documents only the backup and energy histories. It also answers four other
+kinds, which may change or be missing for a site. Each method takes the same
+`period`, `start_date`, `end_date` and `time_zone` as `energy_history`:
+
+| Method | Entries | Unit |
+|--------|---------|------|
+| `self_consumption_history()` | `solar`, `battery`: share of the home's energy use each supplied | Whole percent |
+| `power_history()` | `solar_power`, `battery_power`, `grid_power`, `grid_services_power`, `generator_power` | Watts |
+| `soe_history()` | `soe`: battery state of energy | Percent |
+| `savings_history()` | `value`: Tesla's estimate from the customer's rate plan; `cost`: meaning unknown | Money for `value`, with no currency named |
+
+Every entry also has a `timestamp`. The first three return their entries in
+`response.time_series`. `savings_history()` returns `response` as the list itself,
+with a `count` beside it:
+
+```python
+power = await energy_site.power_history(period="day")
+for entry in power["response"]["time_series"]:
+    print(entry["timestamp"], entry["solar_power"])
+
+savings = await energy_site.savings_history(period="day")
+for entry in savings["response"]:
+    print(entry["timestamp"], entry["value"])
+```
+
 ## Grid Import/Export
 
 You can allow or disallow charging from the grid and exporting energy to the grid for a specific energy site using its ID:
