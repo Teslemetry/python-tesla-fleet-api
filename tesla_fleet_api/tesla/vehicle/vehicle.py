@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Generic, TypeVar
 
+from tesla_fleet_api.exceptions import ReadOnlyError
+
 if TYPE_CHECKING:
     from tesla_fleet_api.tesla.tesla import Tesla
 
@@ -25,9 +27,20 @@ class Vehicle(Generic[ParentT]):
     vin: str
     parent: ParentT
 
-    def __init__(self, parent: ParentT, vin: str) -> None:
+    def __init__(self, parent: ParentT, vin: str, *, read_only: bool = False) -> None:
         self.vin = vin
         self.parent = parent
+        self._read_only = read_only
+
+    @property
+    def read_only(self) -> bool:
+        """Whether this instance rejects vehicle commands and other writes."""
+        return self._read_only
+
+    def _require_writable(self) -> None:
+        """Reject a mutation before contacting the vehicle."""
+        if self.read_only:
+            raise ReadOnlyError()
 
     @property
     def pre2021(self) -> bool:

@@ -25,10 +25,11 @@ class VehicleSigned(  # pyright: ignore[reportIncompatibleMethodOverride]
     _auth_method = "hmac"
     _transport_name = "fleet"
 
-    def __init__(self, parent: SignedParentT, vin: str) -> None:
+    def __init__(
+        self, parent: SignedParentT, vin: str, *, read_only: bool = False
+    ) -> None:
         """Initialize the VehicleSigned class."""
-        super().__init__(parent, vin)
-        super(Commands, self).__init__(parent, vin)
+        super().__init__(parent, vin, read_only=read_only)
 
     async def fleet_telemetry_config_create(
         self, config: dict[str, Any]
@@ -41,6 +42,7 @@ class VehicleSigned(  # pyright: ignore[reportIncompatibleMethodOverride]
         vehicle-command proxy does), and posts it. Any ``iss``/``aud`` in
         ``config`` are overwritten.
         """
+        self._require_writable()
         if self.private_key is None:
             raise SigningDisabled()
         return await self.fleet_telemetry_config_jws(
@@ -62,7 +64,7 @@ class VehicleSigned(  # pyright: ignore[reportIncompatibleMethodOverride]
         # separate terminal ack frame and no broadcast side channel.
 
         async with self._sessions[msg.to_destination.domain].lock:
-            json = await self.signed_command(
+            json = await self._send_signed_command(
                 base64.b64encode(msg.SerializeToString()).decode()
             )
             resp = RoutableMessage.FromString(base64.b64decode(json["response"]))

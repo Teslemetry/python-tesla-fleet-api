@@ -22,6 +22,12 @@ class TeslaFleetError(BaseException):
         super().__init__(self.message)
 
 
+class ReadOnlyError(TeslaFleetError):
+    """A read-only vehicle rejected a write before sending it."""
+
+    message = "This vehicle is configured as read-only."
+
+
 class BluetoothTimeout(TeslaFleetError):
     """Bluetooth command timed out waiting for vehicle response."""
 

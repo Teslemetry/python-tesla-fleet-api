@@ -536,6 +536,8 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         vin: str,
         private_key: ec.EllipticCurvePrivateKey | Literal[False] | None = None,
         public_key: bytes | None = None,
+        *,
+        read_only: bool = False,
     ) -> None:
         """Initialize with a signing key, or ``private_key=False`` to disable signing.
 
@@ -547,7 +549,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         that no caller who already passes ``private_key=None`` meaning "I
         haven't got one" silently gets a vehicle that cannot sign.
         """
-        super().__init__(parent, vin)
+        super().__init__(parent, vin, read_only=read_only)
 
         self._from_destination = randbytes(16)
         self._sessions = {
@@ -1115,6 +1117,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         ``confirm_broadcast`` is passed through to ``_send``; only a transport
         with a broadcast side channel (BLE) acts on it.
         """
+        self._require_writable()
         name = vcsec_command_name(command)
         try:
             result = await self._command(
@@ -1146,6 +1149,8 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
         self, command: Action, *, mutating: bool = True
     ) -> dict[str, Any]:
         """Sign and send a message to Infotainment computer."""
+        if mutating:
+            self._require_writable()
         name = infotainment_command_name(command)
         try:
             result = await self._command(

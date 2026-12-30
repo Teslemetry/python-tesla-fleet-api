@@ -1292,17 +1292,17 @@ class TessieVehicles(Vehicles["Tessie"]):
     _parent: Tessie
     Vehicle = TessieVehicle
 
-    def create(self, vin: str) -> TessieVehicle:
-        """Creates a specific vehicle."""
-        vehicle = self.Vehicle(self._parent, vin)
+    def create(self, vin: str, *, read_only: bool = False) -> TessieVehicle:
+        """Create a vehicle, optionally restricting this instance to reads."""
+        vehicle = self.Vehicle(self._parent, vin, read_only=read_only)
         self[vin] = vehicle
         return vehicle
 
-    def createFleet(self, vin: str) -> Any:
+    def createFleet(self, vin: str, *, read_only: bool = False) -> Any:
         """Creates a specific vehicle."""
         raise NotImplementedError("Tessie cannot use Fleet API directly")
 
-    def createSigned(self, vin: str) -> Any:
+    def createSigned(self, vin: str, *, read_only: bool = False) -> Any:
         """Creates a specific vehicle."""
         raise NotImplementedError("Tessie cannot use Fleet API directly")
 
@@ -1317,6 +1317,7 @@ class TessieVehicles(Vehicles["Tessie"]):
         verify_commands: bool | None = None,
         key: ec.EllipticCurvePrivateKey | Literal[False] | None = None,
         wake_if_asleep: bool = True,
+        read_only: bool = False,
     ) -> Any:
         """Not supported; parameters match the Fleet API Bluetooth factory."""
         raise NotImplementedError("Tessie cannot use local Bluetooth")

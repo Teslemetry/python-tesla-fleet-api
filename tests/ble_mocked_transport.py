@@ -101,6 +101,8 @@ class MockedBleTransportTestCase(IsolatedAsyncioTestCase):
         optimistic: bool = False,
         raise_unconfirmed: bool = True,
         confirmation: BluetoothConfirmation | None = None,
+        *,
+        read_only: bool = False,
     ) -> tuple[VehicleBluetooth[Any], AsyncMock]:
         """Build a VehicleBluetooth whose ``_send`` and connection are fully mocked.
 
@@ -128,6 +130,7 @@ class MockedBleTransportTestCase(IsolatedAsyncioTestCase):
             self.VIN,
             confirmation=confirmation,
             raise_unconfirmed=raise_unconfirmed,
+            read_only=read_only,
         )
 
         # Mark both signed-command sessions ready so _command skips the

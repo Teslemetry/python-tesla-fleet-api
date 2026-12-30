@@ -75,6 +75,15 @@ class TeslemetryVehicle(VehicleFleet["Teslemetry"]):
 
     parent: Teslemetry
 
+    def _is_read_only_post(self, path: str) -> bool:
+        """Allow non-mutating custom commands alongside Fleet queries."""
+        prefix = f"api/1/vehicles/{self.vin}/custom_command/"
+        return super()._is_read_only_post(path) or path in (
+            f"{prefix}ping",
+            f"{prefix}get_nearby_charging_sites",
+            f"{prefix}get_rate_tariff",
+        )
+
     async def server_side_polling(self, value: bool | None = None) -> bool | None:
         """Get or set Auto mode."""
         LOGGER.warning(
@@ -805,17 +814,17 @@ class TeslemetryVehicles(Vehicles["Teslemetry"]):
     _parent: Teslemetry
     Vehicle = TeslemetryVehicle
 
-    def create(self, vin: str) -> TeslemetryVehicle:
-        """Creates a specific vehicle."""
-        vehicle = self.Vehicle(self._parent, vin)
+    def create(self, vin: str, *, read_only: bool = False) -> TeslemetryVehicle:
+        """Create a vehicle, optionally restricting this instance to reads."""
+        vehicle = self.Vehicle(self._parent, vin, read_only=read_only)
         self[vin] = vehicle
         return vehicle
 
-    def createFleet(self, vin: str) -> Any:
+    def createFleet(self, vin: str, *, read_only: bool = False) -> Any:
         """Creates a specific vehicle."""
         raise NotImplementedError("Teslemetry cannot use Fleet API directly")
 
-    def createSigned(self, vin: str) -> Any:
+    def createSigned(self, vin: str, *, read_only: bool = False) -> Any:
         """Creates a specific vehicle."""
         raise NotImplementedError("Teslemetry cannot use Fleet API directly")
 
@@ -830,6 +839,7 @@ class TeslemetryVehicles(Vehicles["Teslemetry"]):
         verify_commands: bool | None = None,
         key: ec.EllipticCurvePrivateKey | Literal[False] | None = None,
         wake_if_asleep: bool = True,
+        read_only: bool = False,
     ) -> Any:
         """Not supported; parameters match the Fleet API Bluetooth factory."""
         raise NotImplementedError("Teslemetry cannot use local Bluetooth")

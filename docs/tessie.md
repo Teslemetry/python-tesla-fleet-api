@@ -200,6 +200,23 @@ async def main():
 asyncio.run(main())
 ```
 
+## Read-only vehicles
+
+Pass `read_only=True` to give a monitoring task a vehicle that rejects commands
+(including wake) and other writes, such as changing driver access or telemetry
+configuration. These calls raise `tesla_fleet_api.exceptions.ReadOnlyError`
+before sending a request. Data queries, including uncached reads, remain available.
+
+```python
+monitor = tessie.vehicles.create(vin, read_only=True)
+controller = tessie.vehicles.create(vin)
+state = await monitor.state()
+```
+
+The setting applies only to the object you created. Keep both references if
+you need different access for the same VIN. `tessie.vehicles[vin]` returns the
+most recently created object. Vehicles are writable by default.
+
 ## Vehicle Commands
 
 ```python

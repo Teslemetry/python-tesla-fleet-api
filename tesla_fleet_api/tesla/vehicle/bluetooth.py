@@ -620,6 +620,7 @@ class VehicleBluetooth(
         *,
         verify_commands: bool | None = None,
         wake_if_asleep: bool = True,
+        read_only: bool = False,
     ) -> None:
         """Initialize a BLE-connected vehicle.
 
@@ -638,8 +639,12 @@ class VehicleBluetooth(
         ``wake_if_asleep`` (default ``True``) wakes a sleeping vehicle over BLE
         and resends an infotainment command that went unanswered because of
         it, instead of raising ``BluetoothCommandFailed``.
+
+        ``read_only`` rejects mutating commands, wakes, and pairing with
+        ``ReadOnlyError`` before any BLE I/O; reads remain available and never
+        wake the vehicle.
         """
-        super().__init__(parent, vin, key)
+        super().__init__(parent, vin, key, read_only=read_only)
         if isinstance(confirmation, bool):
             warnings.warn(
                 'positional verify_commands is deprecated; pass confirmation="verify" instead.',
@@ -1542,6 +1547,7 @@ class VehicleBluetooth(
         reached the car - so it follows ``raise_unconfirmed`` like every other
         rung instead of raising unconditionally.
         """
+        self._require_writable()
         session = self._sessions[domain]
         async with session.lock:
             if self._auth_method == "hmac":
@@ -1589,6 +1595,7 @@ class VehicleBluetooth(
         (including with ``raise_unconfirmed=False``), preventing cloud replay.
         Other confirmation modes retain the ordinary VCSEC ACK/write contract.
         """
+        self._require_writable()
         if self.confirmation != "verify":
             return await super().charge_port_door_open()
 
@@ -1746,6 +1753,7 @@ class VehicleBluetooth(
         unresolved resolves as a best-effort success instead of raising - see
         the class docstring.
         """
+        self._require_writable()
         try:
             await self._ensure_handshake(Domain.DOMAIN_VEHICLE_SECURITY)
         except BaseException as err:
@@ -1797,8 +1805,12 @@ class VehicleBluetooth(
         vehicle is woken over BLE and the command sent once more; otherwise
         (or if still asleep after that) ``BluetoothCommandFailed`` is raised.
         """
+        if mutating:
+            self._require_writable()
         return await self._send_infotainment_ladder(
-            command, mutating=mutating, wake=self.wake_if_asleep
+            command,
+            mutating=mutating,
+            wake=self.wake_if_asleep and not self.read_only,
         )
 
     async def _send_infotainment_ladder(
@@ -1840,7 +1852,7 @@ class VehicleBluetooth(
                 infotainment_command_name(command),
             )
         try:
-            return await super()._sendInfotainment(command)
+            return await super()._sendInfotainment(command, mutating=mutating)
         except BluetoothTimeout as timeout:
             if not mutating:
                 raise
@@ -1889,6 +1901,7 @@ class VehicleBluetooth(
         Failing to wake means the command provably never ran, so it raises
         ``BluetoothCommandFailed`` - safe for a router to fail over on.
         """
+        self._require_writable()
         try:
             await self.wake_up(wait=True, timeout=self._wake_timeout)
         except TeslaFleetError as err:
@@ -1965,7 +1978,7 @@ class VehicleBluetooth(
         WAIT, a bare ack or any other reply keeps it waiting; a reply that
         reports an error raises ``WhitelistOperationStatus``.
         """
-
+        self._require_writable()
         if poll_interval <= 0:
             raise ValueError("poll_interval must be greater than 0")
 
@@ -2138,6 +2151,7 @@ class VehicleBluetooth(
         if it has not within ``timeout`` seconds. VCSEC's own sleep status is
         not used: it reports awake seconds before infotainment is reachable.
         """
+        self._require_writable()
         if not wait:
             return await self._sendVehicleSecurity(
                 UnsignedMessage(RKEAction=RKEAction_E.RKE_ACTION_WAKE_VEHICLE)
@@ -2155,6 +2169,8 @@ class VehicleBluetooth(
         With ``wake`` the idempotent RKE wake is (re-)sent every
         ``_wake_resend_interval`` too. Raises ``BluetoothTimeout`` at the deadline.
         """
+        if wake:
+            self._require_writable()
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout
         next_wake = loop.time()

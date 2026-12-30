@@ -85,6 +85,29 @@ asyncio.run(main())
 
 For more detailed examples, see [Fleet API for Vehicles](docs/fleet_api_vehicles.md).
 
+### Read-only vehicles
+
+Pass `read_only=True` when creating a vehicle to prevent accidental commands.
+This works with Fleet, signed Fleet, Bluetooth, Teslemetry and Tessie vehicles.
+The flag applies to that object for its lifetime. Other objects for the same
+VIN remain independent.
+
+```python
+monitor = api.vehicles.createFleet(vin, read_only=True)
+controller = api.vehicles.createFleet(vin)
+state = await monitor.vehicle_data_cached()
+```
+
+Commands, explicit wake requests, pairing and configuration changes raise
+`tesla_fleet_api.exceptions.ReadOnlyError` before transmission. Reads remain
+available, including live queries.
+Signed and Bluetooth reads still require the usual keys where applicable.
+
+Keep the returned references when using both modes. `api.vehicles[vin]` holds
+the most recently created object. For a read-only `VehicleRouter`, create
+**every backend** with `read_only=True`. The router can skip a backend that
+is unhealthy or lacks the requested method.
+
 ### Fleet API for Energy Sites
 
 The `EnergySites` class provides methods to interact with the Fleet API for energy sites. Here's a basic example:

@@ -43,6 +43,12 @@ See the [README](../README.md#bluetooth-for-vehicles) for
 `get_private_key(path)`'s create/load semantics and the `PrivateKeyError`
 raised for an unusable existing key file.
 
+To monitor a vehicle with a paired key, pass `read_only=True` to
+`vehicles.create()` or `vehicles.createBluetooth()`. Signed reads and
+broadcast listeners remain available. Commands, waking the vehicle and pairing
+raise `ReadOnlyError` before any Bluetooth traffic for that operation.
+For a listener without a signing key, use `key=False`.
+
 ## Keeping the Connection Alive (`keepalive_interval`)
 
 An idle held BLE link to the vehicle drops on its own after roughly 42 seconds

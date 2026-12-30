@@ -18,7 +18,7 @@ from tesla_fleet_api.const import (
     VehicleDataEndpoint,
     WindowCommand,
 )
-from tesla_fleet_api.exceptions import VehicleOffline
+from tesla_fleet_api.exceptions import ReadOnlyError, VehicleOffline
 from tesla_fleet_api.tesla.vehicle.vehicle import Vehicle
 
 DEFAULT_LOCALE = (getlocale()[0] or "en-US").replace("_", "-")
@@ -62,9 +62,26 @@ def _schedule_days(days_of_week: str | int) -> str:
 class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
     """Class describing the Tesla Fleet API vehicle endpoints and commands."""
 
-    def __init__(self, parent: FleetParentT, vin: str) -> None:
-        super().__init__(parent, vin)
+    def __init__(
+        self, parent: FleetParentT, vin: str, *, read_only: bool = False
+    ) -> None:
+        super().__init__(parent, vin, read_only=read_only)
         self._request = parent._request  # pyright: ignore[reportPrivateUsage]
+        if read_only:
+            self._request = self._read_only_request
+
+    async def _read_only_request(
+        self, method: Method, path: str, *args: Any, **kwargs: Any
+    ) -> dict[str, Any]:
+        if method != Method.GET and not (
+            method == Method.POST and self._is_read_only_post(path)
+        ):
+            raise ReadOnlyError()
+        return await self.parent._request(method, path, *args, **kwargs)  # pyright: ignore[reportPrivateUsage]
+
+    def _is_read_only_post(self, path: str) -> bool:
+        """Fleet status posts a VIN list without changing the vehicles."""
+        return path == "api/1/vehicles/fleet_status"
 
     async def actuate_trunk(self, which_trunk: Trunk | str) -> dict[str, Any]:
         """Controls the front or rear trunk."""
@@ -852,7 +869,12 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
 
     async def signed_command(self, routable_message: str) -> dict[str, Any]:
         """Signed Commands is a generic endpoint replacing legacy commands."""
-        return await self._request(
+        self._require_writable()
+        return await self._send_signed_command(routable_message)
+
+    async def _send_signed_command(self, routable_message: str) -> dict[str, Any]:
+        """Send a checked command or an internally generated signed read."""
+        return await self.parent._request(  # pyright: ignore[reportPrivateUsage]
             Method.POST,
             f"api/1/vehicles/{self.vin}/signed_command",
             json={"routable_message": routable_message},

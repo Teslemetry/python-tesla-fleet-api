@@ -32,15 +32,19 @@ class Vehicles(dict[str, Vehicle[Any]], Generic[FleetParentT]):
     def __init__(self, parent: FleetParentT) -> None:
         self._parent = parent
 
-    def createFleet(self, vin: str) -> VehicleFleet[FleetParentT]:
+    def createFleet(
+        self, vin: str, *, read_only: bool = False
+    ) -> VehicleFleet[FleetParentT]:
         """Creates a Fleet API vehicle."""
-        vehicle = self.Fleet(self._parent, vin)
+        vehicle = self.Fleet(self._parent, vin, read_only=read_only)
         self[vin] = vehicle
         return vehicle
 
-    def createSigned(self, vin: str) -> VehicleSigned[FleetParentT]:
+    def createSigned(
+        self, vin: str, *, read_only: bool = False
+    ) -> VehicleSigned[FleetParentT]:
         """Creates a Fleet API vehicle that uses command protocol."""
-        vehicle = self.Signed(self._parent, vin)
+        vehicle = self.Signed(self._parent, vin, read_only=read_only)
         self[vin] = vehicle
         return vehicle
 
@@ -55,6 +59,7 @@ class Vehicles(dict[str, Vehicle[Any]], Generic[FleetParentT]):
         verify_commands: bool | None = None,
         key: ec.EllipticCurvePrivateKey | Literal[False] | None = None,
         wake_if_asleep: bool = True,
+        read_only: bool = False,
     ) -> VehicleBluetooth[FleetParentT]:
         """Creates a bluetooth vehicle that uses command protocol.
 
@@ -84,17 +89,22 @@ class Vehicles(dict[str, Vehicle[Any]], Generic[FleetParentT]):
             raise_unconfirmed=raise_unconfirmed,
             verify_commands=verify_commands,
             wake_if_asleep=wake_if_asleep,
+            read_only=read_only,
         )
         self[vin] = vehicle
         return vehicle
 
-    def specific(self, vin: str) -> VehicleFleet[FleetParentT]:
+    def specific(
+        self, vin: str, *, read_only: bool = False
+    ) -> VehicleFleet[FleetParentT]:
         """Legacy method for creating a Fleet API vehicle."""
-        return self.createFleet(vin)
+        return self.createFleet(vin, read_only=read_only)
 
-    def specificSigned(self, vin: str) -> VehicleSigned[FleetParentT]:
+    def specificSigned(
+        self, vin: str, *, read_only: bool = False
+    ) -> VehicleSigned[FleetParentT]:
         """Legacy method for creating a Fleet API vehicle that uses command protocol."""
-        return self.createSigned(vin)
+        return self.createSigned(vin, read_only=read_only)
 
 
 class VehiclesBluetooth(dict[str, Vehicle[Any]], Generic[BluetoothClientT]):
@@ -118,6 +128,7 @@ class VehiclesBluetooth(dict[str, Vehicle[Any]], Generic[BluetoothClientT]):
         *,
         verify_commands: bool | None = None,
         wake_if_asleep: bool = True,
+        read_only: bool = False,
     ) -> VehicleBluetooth[BluetoothClientT]:
         """Creates a bluetooth vehicle that uses command protocol.
 
@@ -147,6 +158,7 @@ class VehiclesBluetooth(dict[str, Vehicle[Any]], Generic[BluetoothClientT]):
             raise_unconfirmed,
             verify_commands=verify_commands,
             wake_if_asleep=wake_if_asleep,
+            read_only=read_only,
         )
 
     def createBluetooth(
@@ -161,6 +173,7 @@ class VehiclesBluetooth(dict[str, Vehicle[Any]], Generic[BluetoothClientT]):
         *,
         verify_commands: bool | None = None,
         wake_if_asleep: bool = True,
+        read_only: bool = False,
     ) -> VehicleBluetooth[BluetoothClientT]:
         """Creates a bluetooth vehicle that uses command protocol.
 
@@ -191,6 +204,7 @@ class VehiclesBluetooth(dict[str, Vehicle[Any]], Generic[BluetoothClientT]):
             raise_unconfirmed=raise_unconfirmed,
             verify_commands=verify_commands,
             wake_if_asleep=wake_if_asleep,
+            read_only=read_only,
         )
         self[vin] = vehicle
         return vehicle
