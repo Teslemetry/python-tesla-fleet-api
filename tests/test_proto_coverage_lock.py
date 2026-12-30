@@ -1,15 +1,10 @@
 """Coverage-lock test: every ``VehicleAction``/``GetVehicleData`` proto field
-must have a library wrapper, or be one of a short, explicitly-reasoned
-allowlist of fields that need their own design before they can be wrapped.
+must have a library wrapper, or be listed in an allowlist with a reason.
 
 Without this test, a future ``tesla-protocol`` version bump that adds a new
-oneof/message field would silently drift the library out of full command
-coverage with no signal - this test fails loudly instead, forcing a deliberate
+oneof/message field would silently leave the library behind the protocol
+with no signal - this test fails loudly instead, forcing a deliberate
 decision (wrap it, or add it to an allowlist with a reason) for anything new.
-
-This test asserts full coverage of ``commands.py``, so it only passes once
-every command-wrapper PR in the full-surface rollout has landed; if merged
-before the others, rebase this branch onto the updated main once they have.
 """
 
 import inspect
@@ -50,8 +45,7 @@ STREAMING_SUBSCRIPTION_VEHICLE_ACTION_FIELDS = frozenset(
     }
 )
 
-# Added by tesla-protocol 3.0.0; wrapping them is out of scope for the 3.0.0
-# adoption and is tracked as follow-up work.
+# Added by tesla-protocol 3.0.0. Not wrapped: nobody has asked for them.
 TESLA_PROTOCOL_3_UNWRAPPED_VEHICLE_ACTION_FIELDS = frozenset(
     {
         "setUpkeepUsernameAction",
@@ -63,9 +57,8 @@ TESLA_PROTOCOL_3_UNWRAPPED_VEHICLE_ACTION_FIELDS = frozenset(
     }
 )
 
-# Added by tesla-protocol 5.0.0; the floor bump does not wrap them, so each is
-# tracked as follow-up work. The two keep-on-port actions and the
-# accessory-port reader need a design for their shared mode enum and a live
+# Added by tesla-protocol 5.0.0. Not wrapped: the two keep-on-port actions and
+# the accessory-port reader need a design for their shared mode enum and a live
 # vehicle check. (dropNominalSuccessResponses is outside the action oneof, so
 # the lock does not visit it.)
 TESLA_PROTOCOL_5_UNWRAPPED_VEHICLE_ACTION_FIELDS = frozenset(
@@ -84,7 +77,7 @@ KNOWN_UNWRAPPED_VEHICLE_ACTION_FIELDS = (
 
 KNOWN_UNWRAPPED_GET_VEHICLE_DATA_FIELDS: frozenset[str] = frozenset(
     {
-        # Added by tesla-protocol 5.0.0; reader is follow-up work with the
+        # Added by tesla-protocol 5.0.0; not wrapped, for the same reason as the
         # keep-on-port actions above.
         "getKeepOnAccessoryPortsState",
     }

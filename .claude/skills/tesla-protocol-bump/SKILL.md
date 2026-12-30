@@ -8,7 +8,6 @@ description: Use when raising the tesla-protocol (protobuf bindings) floor - che
 Protobuf bindings come from the `tesla-protocol` PyPI package
 (`Teslemetry/tesla-protocol`). There is no local regeneration step: new
 message definitions arrive only by raising the floor in `pyproject.toml`.
-(`upgradeProtoc.sh` is not part of this procedure.)
 
 ## 1. Check the Home Assistant protobuf pin first
 
@@ -37,10 +36,10 @@ wrapper in `commands.py`, or `GetVehicleData` field with no reader in
 `bluetooth.py`, unless it is allowlisted with a reason.
 
 1. Run `uv run pytest tests/test_proto_coverage_lock.py`.
-2. For each new field, wrap it (the captain's directive is full proto
-   coverage). Add a field to an allowlist only with a written reason, in a
-   reasoned set like the existing `TESLA_PROTOCOL_3_UNWRAPPED_VEHICLE_ACTION_FIELDS`.
-   Do not special-case new fields in the test logic.
+2. For each new field, wrap it if someone needs it. Otherwise list it with a
+   written reason, in a reasoned set like the existing
+   `TESLA_PROTOCOL_3_UNWRAPPED_VEHICLE_ACTION_FIELDS`. Do not special-case new
+   fields in the test logic.
 3. `test_allowlisted_fields_still_exist_in_the_proto` catches renamed or
    removed fields: delete stale allowlist entries, and find the new name.
 
