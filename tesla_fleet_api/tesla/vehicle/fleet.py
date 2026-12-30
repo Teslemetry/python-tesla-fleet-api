@@ -874,7 +874,11 @@ class VehicleFleet(Vehicle[FleetParentT], Generic[FleetParentT]):
 
     async def _send_signed_command(self, routable_message: str) -> dict[str, Any]:
         """Send a checked command or an internally generated signed read."""
-        return await self.parent._request(  # pyright: ignore[reportPrivateUsage]
+        request = self._request
+        if self.read_only:
+            # Only internally generated reads can bypass the POST guard.
+            request = self.parent._request  # pyright: ignore[reportPrivateUsage]
+        return await request(
             Method.POST,
             f"api/1/vehicles/{self.vin}/signed_command",
             json={"routable_message": routable_message},

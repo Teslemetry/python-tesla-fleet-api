@@ -88,6 +88,10 @@ For more detailed examples, see [Fleet API for Vehicles](docs/fleet_api_vehicles
 ### Read-only vehicles
 
 Pass `read_only=True` when creating a vehicle to prevent accidental commands.
+This is a safeguard against mistakes, not access control. Where available,
+use a Tesla token without the `vehicle_cmds` scope for stronger protection.
+Omit `vehicle_charging_cmds` as well to restrict charging commands.
+
 This works with Fleet, signed Fleet, Bluetooth, Teslemetry and Tessie vehicles.
 The flag applies to that object for its lifetime. Other objects for the same
 VIN remain independent.
@@ -106,7 +110,8 @@ Signed and Bluetooth reads still require the usual keys where applicable.
 Keep the returned references when using both modes. `api.vehicles[vin]` holds
 the most recently created object. For a read-only `VehicleRouter`, create
 **every backend** with `read_only=True`. The router can skip a backend that
-is unhealthy or lacks the requested method.
+is unhealthy or lacks the requested method. `router.read_only` is true only
+when every backend is read-only.
 
 ### Fleet API for Energy Sites
 

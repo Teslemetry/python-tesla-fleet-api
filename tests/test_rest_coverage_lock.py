@@ -16,9 +16,12 @@ from unittest import IsolatedAsyncioTestCase
 from cryptography.hazmat.primitives.asymmetric import rsa
 from tesla_rest_names import STORED
 
+from tesla_fleet_api.const import Method, NavigationOrder
 from tesla_fleet_api.exceptions import TeslaFleetError
 from tesla_fleet_api.tesla.energysite import EnergySite
 from tesla_fleet_api.tesla.vehicle.fleet import VehicleFleet
+from tesla_fleet_api.teslemetry.vehicle import TeslemetryVehicle
+from tesla_fleet_api.tessie.vehicle import TessieVehicle
 
 # VehicleFleet reads the model from the VIN.
 _VIN = "5YJ30000000000000"
@@ -59,6 +62,10 @@ ENERGY_UNDOCUMENTED = {
 _ARGUMENTS: dict[str, dict[str, Any]] = {
     "add_authorized_client": {"public_key": b"key"},
     "add_charge_schedule": {"start_time": 1},
+    "navigation_gps_destination_request": {"order": NavigationOrder.REPLACE},
+    "set_drive_tag": {"drives": [1], "tag": "work"},
+    "set_speed_limit": {"limit_mph": 55},
+    "tessie_add_charge_schedule": {"start_time": 1, "end_time": 2},
     "remove_authorized_client": {"public_key": b"key"},
     "set_config_json": {"min_site_meter_power_ac": -1},
     "set_on_grid_solar_curtailment": {"enabled": True},
@@ -70,7 +77,15 @@ _OTHER_PATH: dict[str, dict[str, Any]] = {"parental_controls": {"activate": Fals
 
 
 class _RecordingParent:
+    wait_for_completion = True
+    max_attempts = 1
+
+    async def _request_bytes(self, path: str, **kwargs: Any) -> bytes:
+        await self._request(Method.GET, path, **kwargs)
+        return b""
+
     def __init__(self) -> None:
+        self.non_get: set[tuple[str, str]] = set()
         self.requests: list[tuple[str, dict[str, Any]]] = []
 
     async def _request(
@@ -80,6 +95,8 @@ class _RecordingParent:
         params: dict[str, Any] | None = None,
         json: Any = None,
     ) -> dict[str, Any]:
+        if method != Method.GET:
+            self.non_get.add((method, path))
         self.requests.append((path, params or {}))
         return {}
 
@@ -106,6 +123,26 @@ async def _call_every_method(target: object) -> None:
 
 
 class RestCoverageLockTests(IsolatedAsyncioTestCase):
+    async def test_read_only_vehicle_requests(self) -> None:
+        fleet_status = (Method.POST, "api/1/vehicles/fleet_status")
+        prefix = f"api/1/vehicles/{_VIN}/custom_command/"
+        for vehicle in (VehicleFleet, TeslemetryVehicle, TessieVehicle):
+            with self.subTest(vehicle=vehicle.__name__):
+                parent = _RecordingParent()
+                await _call_every_method(
+                    vehicle(cast(Any, parent), _VIN, read_only=True)
+                )
+                expected = {fleet_status}
+                if vehicle is TeslemetryVehicle:
+                    expected.update(
+                        {
+                            (Method.POST, prefix + "ping"),
+                            (Method.POST, prefix + "get_nearby_charging_sites"),
+                            (Method.POST, prefix + "get_rate_tariff"),
+                        }
+                    )
+                self.assertEqual(parent.non_get, expected)
+
     async def test_vehicle_commands(self) -> None:
         parent = _RecordingParent()
         await _call_every_method(VehicleFleet(cast(Any, parent), _VIN))

@@ -158,7 +158,8 @@ class Router(Generic[PrimaryT, SecondaryT]):
     - Present on no backend -> :class:`AttributeError`.
 
     Non-callable attributes (e.g. ``vin``) resolve to the value of the first
-    backend that has them.
+    backend that has them. The router's own ``read_only`` property accounts
+    for every backend, including fallbacks.
 
     Dispatch to a callable performs *per-command* failover: the backends that
     expose the method are attempted in order, and if one raises an exception
@@ -367,6 +368,13 @@ class Router(Generic[PrimaryT, SecondaryT]):
 
         targets = [(b, attr) for b in having if callable(attr := getattr(b, name))]
         return self._dispatch(name, targets)
+
+    @property
+    def read_only(self) -> bool:
+        """Whether every backend explicitly reports read-only access."""
+        return all(
+            getattr(backend, "read_only", False) is True for backend in self._backends
+        )
 
     @property
     def backends(self) -> tuple[Any, ...]:

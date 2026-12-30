@@ -1,5 +1,9 @@
 """Read-only Fleet API and signed-command vehicles."""
 
+import ast
+import inspect
+from textwrap import dedent
+from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -9,6 +13,8 @@ from tesla_fleet_api.const import Method
 from tesla_fleet_api.exceptions import ReadOnlyError
 from tesla_fleet_api.router import VehicleRouter
 from tesla_fleet_api.tesla.fleet import TeslaFleetApi
+from tesla_fleet_api.tesla.vehicle.bluetooth import VehicleBluetooth
+from tesla_fleet_api.tesla.vehicle.signed import VehicleSigned
 
 VIN = "5YJXCAE43LF123456"
 OK = {"response": {"result": True}}
@@ -82,6 +88,57 @@ class VehicleReadOnlyTests(IsolatedAsyncioTestCase):
             Method.POST, "api/1/vehicles/fleet_status", json={"vins": [VIN]}
         )
 
+    def test_non_mutating_signed_and_bluetooth_methods(self) -> None:
+        # Inspect inherited methods too, even when a send depends on vehicle state.
+        expected = {
+            "ping",
+            "nearby_charging_sites",
+            "get_charge_on_solar",
+            "get_local_profiles_for_vault_uuid",
+            "get_messages",
+            "get_rate_tariff",
+            "get_managed_charging_sites",
+            "fetch_keys_info",
+        }
+        for vehicle in (VehicleSigned, VehicleBluetooth):
+            with self.subTest(vehicle=vehicle.__name__):
+                reads = set()
+                for name, method in inspect.getmembers(
+                    vehicle, inspect.iscoroutinefunction
+                ):
+                    tree = ast.parse(dedent(inspect.getsource(method)))
+                    if any(
+                        isinstance(node, ast.keyword)
+                        and node.arg == "mutating"
+                        and isinstance(node.value, ast.Constant)
+                        and node.value.value is False
+                        for node in ast.walk(tree)
+                    ):
+                        reads.add(name)
+                self.assertEqual(reads, expected)
+
+    async def test_writable_signed_vehicle_uses_overrides(self) -> None:
+        client, parent_request = self.create_client()
+        override = AsyncMock()
+
+        class CustomVehicle(VehicleSigned):
+            async def signed_command(self, routable_message: str) -> dict[str, Any]:
+                await override(routable_message)
+                return await super().signed_command(routable_message)
+
+        vehicle = CustomVehicle(client, VIN)
+        request = AsyncMock(side_effect=ConnectionError("mock transport"))
+        vehicle._request = request
+        with self.assertRaises(ConnectionError):
+            await vehicle.ping()
+        override.assert_awaited_once()
+        request.assert_awaited_once_with(
+            Method.POST,
+            f"api/1/vehicles/{VIN}/signed_command",
+            json={"routable_message": override.await_args.args[0]},
+        )
+        parent_request.assert_not_awaited()
+
     async def test_signed_read_only_rejects_before_handshake_and_signing(self) -> None:
         client, request = self.create_client()
         vehicle = client.vehicles.createSigned(VIN, read_only=True)
@@ -138,6 +195,17 @@ class VehicleReadOnlyTests(IsolatedAsyncioTestCase):
         request.assert_awaited_once_with(
             Method.POST, f"api/1/vehicles/{VIN}/command/door_lock"
         )
+
+    def test_router_read_only_requires_every_backend(self) -> None:
+        client, _ = self.create_client()
+        monitor = client.vehicles.createFleet(VIN, read_only=True)
+        other = client.vehicles.createSigned(VIN, read_only=True)
+        controller = client.vehicles.createFleet(VIN)
+        self.assertTrue(VehicleRouter(monitor, other).read_only)
+        self.assertFalse(VehicleRouter(monitor, controller).read_only)
+        self.assertFalse(VehicleRouter(controller, monitor).read_only)
+        self.assertFalse(VehicleRouter(monitor, other, controller).read_only)
+        self.assertFalse(VehicleRouter(monitor, object()).read_only)
 
     async def test_router_read_only_rejection_is_terminal(self) -> None:
         client, request = self.create_client()

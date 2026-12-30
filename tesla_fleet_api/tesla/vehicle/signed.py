@@ -64,9 +64,8 @@ class VehicleSigned(  # pyright: ignore[reportIncompatibleMethodOverride]
         # separate terminal ack frame and no broadcast side channel.
 
         async with self._sessions[msg.to_destination.domain].lock:
-            json = await self._send_signed_command(
-                base64.b64encode(msg.SerializeToString()).decode()
-            )
+            send = self._send_signed_command if self.read_only else self.signed_command
+            json = await send(base64.b64encode(msg.SerializeToString()).decode())
             resp = RoutableMessage.FromString(base64.b64decode(json["response"]))
             self.validate_msg(resp, msg.uuid)
             return resp
