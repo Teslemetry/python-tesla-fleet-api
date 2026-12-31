@@ -687,8 +687,8 @@ class ChargePortVerificationTests(MockedBleTransportTestCase):
     async def test_refused_key_falls_back_to_cloud(self):
         """A vehicle refusing our key did not open the port, so the cloud may try.
 
-        Intent: a refused command keeps its cloud fallback now that library
-        errors are ordinary exceptions.
+        Intent: a refused key keeps its cloud fallback, so the general
+        ``except Exception`` handler must not relabel it as unconfirmed.
         """
         vehicle, car = self.setup_car(after=[charge()])
         refusal = RoutableMessage(
@@ -711,8 +711,9 @@ class ChargePortVerificationTests(MockedBleTransportTestCase):
     async def test_busy_vehicle_reports_busy_not_unconfirmed(self):
         """A busy vehicle's own answer reaches the caller, with no cloud repeat.
 
-        Intent: a refusal keeps its type now that library errors are ordinary
-        exceptions. The router does not fail over a vehicle's own answer.
+        Intent: the general ``except Exception`` handler must not relabel a
+        refusal as unconfirmed. The router does not fail over a vehicle's own
+        answer.
         """
         vehicle, car = self.setup_car(after=[charge()])
         busy = RoutableMessage()

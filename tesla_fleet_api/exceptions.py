@@ -11,7 +11,8 @@ class TeslaFleetError(Exception):
     ``except Exception`` catches these, including ``BluetoothUnconfirmedCommand``.
     Code that catches ``Exception`` and resends a command another way must catch
     ``BluetoothUnconfirmedCommand`` first and not resend: the vehicle may already
-    have executed the command.
+    have executed the command. Resend other errors only when
+    ``tesla_fleet_api.router.is_failover_safe`` accepts them.
     """
 
     message: str = "An unknown error has occurred."

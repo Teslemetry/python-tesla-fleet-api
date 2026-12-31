@@ -240,18 +240,25 @@ confirmation ladder" below for how the library resolves this for you, and
 `Exception`, so `except Exception` catches it. Code that catches `Exception`
 (or `TeslaFleetError`) and resends the command another way must catch
 `BluetoothUnconfirmedCommand` first and not resend, or the vehicle can execute
-the command twice:
+the command twice. Resend other errors only when `is_failover_safe` accepts
+them: a reply that arrives after the write but cannot be trusted or read keeps
+its own error type, and says nothing about whether the command executed.
 
 ```python
+from tesla_fleet_api.exceptions import BluetoothUnconfirmedCommand
+from tesla_fleet_api.router import is_failover_safe
+
 try:
     await bluetooth_vehicle.charge_port_door_open()
 except BluetoothUnconfirmedCommand:
     raise  # it may already have executed: read the state, do not resend
-except Exception:
+except Exception as err:
+    if not is_failover_safe(err):
+        raise
     await cloud_vehicle.charge_port_door_open()
 ```
 
-`VehicleRouter` already does this.
+`VehicleRouter` applies the same two checks.
 
 VCSEC actuations, such as RKE, closure, and wake requests, return as soon as
 their terminal acknowledgement arrives because no data frame follows it. If

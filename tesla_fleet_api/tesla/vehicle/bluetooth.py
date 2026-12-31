@@ -777,7 +777,7 @@ class VehicleBluetooth(
             )
             await self._drop_link(f"connect failed at {stage}")
             raise BluetoothTransportError from e
-        except (Exception, TeslaFleetError):
+        except Exception:
             await self._drop_link(f"connect failed at {stage}")
             raise
 
@@ -809,9 +809,7 @@ class VehicleBluetooth(
         passive listener's held link must survive it), and cancellation or
         interpreter exit is not a session failure.
         """
-        if isinstance(err, SigningDisabled) or not isinstance(
-            err, (Exception, TeslaFleetError)
-        ):
+        if isinstance(err, SigningDisabled) or not isinstance(err, Exception):
             return
         await self._drop_link(f"{reason}: {type(err).__name__}")
 
@@ -1663,9 +1661,10 @@ class VehicleBluetooth(
             cause = err
         except TeslaFleetError:
             # Proven pre-submission transport failures and explicit car-side
-            # protocol rejections keep their types, so a router can still fail
-            # over. This must stay ahead of ``except Exception``, which would
-            # report them as unconfirmed.
+            # protocol rejections keep their types, so a router can decide
+            # whether to fail over: it does for a never-sent command or a
+            # refused key, not for a busy vehicle. This must stay ahead of
+            # ``except Exception``, which would report them as unconfirmed.
             raise
         except Exception as err:
             # A malformed reply or an ordinary backend error is
@@ -1700,7 +1699,7 @@ class VehicleBluetooth(
                                 self._transport_name,
                             )
                             return {"response": {"result": True, "reason": ""}}
-                    except (Exception, TeslaFleetError) as err:
+                    except Exception as err:
                         # No read failure after submission may cause a replay.
                         cause = err
                     await asyncio.sleep(self._charge_port_verify_interval)

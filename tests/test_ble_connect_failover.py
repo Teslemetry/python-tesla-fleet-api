@@ -133,8 +133,8 @@ class ConnectPathFailoverTests(IsolatedAsyncioTestCase):
         """The three plain GATT reads must report an unreachable vehicle instead
         of returning ``None``, and the name read must not reconnect repeatedly.
 
-        Intent: library errors stay visible now that they are ordinary
-        exceptions, which these reads otherwise log and swallow.
+        Intent: the reads' general ``except Exception`` handler logs and
+        swallows, so it must not catch a library error.
         """
         for read in ("query_display_name", "query_appearance", "query_version"):
             with self.subTest(read=read):

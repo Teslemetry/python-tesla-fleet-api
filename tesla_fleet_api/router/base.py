@@ -39,7 +39,6 @@ from tesla_fleet_api.exceptions import (
     SignedCommandRequired,
     SigningDisabled,
     SubscriptionRequired,
-    TeslaFleetError,
     TeslaFleetMessageFaultFieldExceedsMTU,
     TeslaFleetMessageFaultResponseSizeExceedsMTU,
     VehicleOffline,
@@ -309,7 +308,7 @@ class Router(Generic[PrimaryT, SecondaryT]):
                         redact_url(e),
                     )
                     raise
-                except (Exception, TeslaFleetError) as e:  # noqa: BLE001 - classified below
+                except Exception as e:  # noqa: BLE001 - classified below
                     last_exc = e
                     LOGGER.debug(
                         "command=%s %s result=error error=%s: %s",

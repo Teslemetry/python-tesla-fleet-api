@@ -357,5 +357,5 @@ class VehicleRouter(Router[PrimaryT, SecondaryT]):
         for callback in list(registration.callbacks):
             try:
                 callback(value)
-            except (Exception, TeslaFleetError):
+            except Exception:
                 LOGGER.exception("read=%s callback failed", name)

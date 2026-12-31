@@ -207,7 +207,8 @@ failures (including `bleak.exc.BleakError` and builtin `TimeoutError` from
 ESPHome proxies) and response-wait timeouts through the same library error
 hierarchy. `TeslaFleetError` subclasses `Exception`, so code that catches either
 one and resends a command another way must catch `BluetoothUnconfirmedCommand`
-first and not resend: the vehicle may already have executed the command.
+first and not resend: the vehicle may already have executed the command. Resend
+other errors only when `tesla_fleet_api.router.is_failover_safe` accepts them.
 
 `VehicleBluetooth` can also register persistent BLE broadcast listeners for
 unsolicited VCSEC `VehicleStatus` updates. Use typed `listen_*` helpers for the

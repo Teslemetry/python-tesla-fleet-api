@@ -22,7 +22,6 @@ from tesla_fleet_api.exceptions import (
     AuthorizedClientPairingTimedOut,
     AuthorizedClientWaitExpired,
     InvalidResponse,
-    TeslaFleetError,
 )
 from tesla_fleet_api.tesla.authorized_clients import (
     AuthorizedClient,
@@ -808,7 +807,7 @@ class TeslemetryEnergySite(EnergySite):
                 raise AuthorizedClientWaitExpired(
                     {"public_key": target, "state": last_state}
                 ) from exc
-            except (TeslaFleetError, Exception):
+            except Exception:
                 match = None
 
             if match is not None:
@@ -832,7 +831,7 @@ class TeslemetryEnergySite(EnergySite):
                         raise AuthorizedClientWaitExpired(
                             {"public_key": target, "state": last_state}
                         ) from exc
-                    except (TeslaFleetError, Exception):
+                    except Exception:
                         pass
 
             remaining = deadline - loop.time()
