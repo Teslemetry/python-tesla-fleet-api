@@ -1,4 +1,5 @@
-"""Intent: merging a version-bump PR publishes it, and no version publishes twice."""
+"""Intent: merging a version-bump PR publishes it, no version publishes twice, and
+the library publishes only from main (SCR-1077, SM-1)."""
 
 import os
 import subprocess
@@ -50,7 +51,7 @@ class ReleasePlanTests(TestCase):
         subprocess.run(["git", *args], cwd=self.repo, check=True)
 
     def plan(
-        self, version: str, ref_type: str = "branch", ref_name: str = "main"
+        self, version: str, ref: str = "refs/heads/main", published_commit: str = ""
     ) -> tuple[int, str]:
         (self.repo / "pyproject.toml").write_text(
             f'[project]\nname = "tesla_fleet_api"\nversion = "{version}"\n'
@@ -61,8 +62,9 @@ class ReleasePlanTests(TestCase):
             cwd=self.repo,
             env={
                 **os.environ,
-                "GITHUB_REF_TYPE": ref_type,
-                "GITHUB_REF_NAME": ref_name,
+                "GITHUB_REF": ref,
+                "GITHUB_SHA": "acbbbe60d82b60c8013e2c884141847d18e82ac6",
+                "PUBLISHED_COMMIT": published_commit,
                 "GITHUB_OUTPUT": str(self.output),
             },
             capture_output=True,
@@ -88,9 +90,15 @@ class ReleasePlanTests(TestCase):
         self.published["/tesla_fleet_api/2.3.0/json"] = 404
         self.assertEqual(self.plan("2.3.0"), (1, ""))
 
-    def test_fallback_tag_must_match_the_version(self) -> None:
-        self.git("tag", "v2.2.0")
+    def test_only_main_releases(self) -> None:
+        self.assertEqual(self.plan("2.3.0", "refs/tags/v2.3.0"), (1, ""))
+        self.assertEqual(self.plan("2.3.0", "refs/heads/fix"), (1, ""))
+
+    def test_hand_run_finishes_only_the_published_commit(self) -> None:
+        main = "refs/heads/main"
+        other = "142b3c85262ded5e01dca96fb2abe5a203069fae"
+        self.assertEqual(self.plan("2.2.0", main, other), (1, ""))
         self.assertEqual(
-            self.plan("2.2.0", "tag", "v2.2.0"), (0, "release=true\ntag=v2.2.0\n")
+            self.plan("2.2.0", main, "acbbbe60d82b60c8013e2c884141847d18e82ac6"),
+            (0, "release=true\ntag=v2.2.0\n"),
         )
-        self.assertEqual(self.plan("2.2.0", "tag", "v2.3.0"), (1, ""))
