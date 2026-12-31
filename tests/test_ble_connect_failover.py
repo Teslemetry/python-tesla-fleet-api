@@ -129,6 +129,24 @@ class ConnectPathFailoverTests(IsolatedAsyncioTestCase):
         self.assertIsInstance(err.__cause__, BleakNotFoundError)
         self.assertEqual(len(_PathClient.attempts), DEFAULT_CONNECT_ATTEMPTS)
 
+    async def test_gatt_reads_raise_a_failed_connection(self) -> None:
+        """The three plain GATT reads must report an unreachable vehicle instead
+        of returning ``None``, and the name read must not reconnect repeatedly.
+
+        Intent: the reads' general ``except Exception`` handler logs and
+        swallows, so it must not catch a library error.
+        """
+        for read in ("query_display_name", "query_appearance", "query_version"):
+            with self.subTest(read=read):
+                _PathClient.attempts = []
+                _PathClient.script = [TimeoutError() for _ in range(100)]
+                vehicle = _make_vehicle()
+
+                with self.assertRaises(BluetoothTransportError):
+                    await getattr(vehicle, read)()
+
+                self.assertEqual(len(_PathClient.attempts), DEFAULT_CONNECT_ATTEMPTS)
+
     async def test_out_of_slots_keeps_its_own_cause(self) -> None:
         _, err = await self._connect(
             [BleakError("No available connection slot on the proxy")] * 10

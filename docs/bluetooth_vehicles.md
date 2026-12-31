@@ -236,6 +236,37 @@ BLE-primary/cloud fallback router) on this exception alone - see "The
 confirmation ladder" below for how the library resolves this for you, and
 "Skipping the wait" for the constructor knobs that control how hard it tries.
 
+`BluetoothUnconfirmedCommand` is a `TeslaFleetError`, which subclasses
+`Exception`, so `except Exception` catches it. Code that catches `Exception`
+(or `TeslaFleetError`) and resends the command another way must catch
+`BluetoothUnconfirmedCommand` first and not resend, or the vehicle can execute
+the command twice. Resend other errors only when `is_failover_safe` accepts
+them: a reply that arrives after the write but cannot be trusted or read keeps
+its own error type, and says nothing about whether the command executed.
+
+Create the Bluetooth vehicle with `confirmation="verify"` when charge-port
+opening has such a fallback, with `VehicleRouter` too. `is_failover_safe`
+accepts `SessionInfoAuthenticationFault` and
+`TeslaFleetMessageFaultResponseSizeExceedsMTU`, which can also follow
+execution. Only `"verify"` checks the charge port after them and raises
+`BluetoothUnconfirmedCommand` when the opening is not confirmed.
+
+```python
+from tesla_fleet_api.exceptions import BluetoothUnconfirmedCommand
+from tesla_fleet_api.router import is_failover_safe
+
+try:
+    await bluetooth_vehicle.charge_port_door_open()
+except BluetoothUnconfirmedCommand:
+    raise  # it may already have executed: read the state, do not resend
+except Exception as err:
+    if not is_failover_safe(err):
+        raise
+    await cloud_vehicle.charge_port_door_open()
+```
+
+`VehicleRouter` applies the same two checks.
+
 VCSEC actuations, such as RKE, closure, and wake requests, return as soon as
 their terminal acknowledgement arrives because no data frame follows it. If
 that acknowledgement is lost, they use a shorter response timeout than reads.

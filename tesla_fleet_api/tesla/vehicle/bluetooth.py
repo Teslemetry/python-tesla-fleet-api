@@ -777,7 +777,7 @@ class VehicleBluetooth(
             )
             await self._drop_link(f"connect failed at {stage}")
             raise BluetoothTransportError from e
-        except (Exception, TeslaFleetError):
+        except Exception:
             await self._drop_link(f"connect failed at {stage}")
             raise
 
@@ -809,9 +809,7 @@ class VehicleBluetooth(
         passive listener's held link must survive it), and cancellation or
         interpreter exit is not a session failure.
         """
-        if isinstance(err, SigningDisabled) or not isinstance(
-            err, (Exception, TeslaFleetError)
-        ):
+        if isinstance(err, SigningDisabled) or not isinstance(err, Exception):
             return
         await self._drop_link(f"{reason}: {type(err).__name__}")
 
@@ -1425,6 +1423,8 @@ class VehicleBluetooth(
                 LOGGER.debug(
                     f"Attempt {i + 1} to query display name failed, {device_name}"
                 )
+            except TeslaFleetError:
+                raise
             except Exception as e:
                 LOGGER.error(f"Failed to read device name: {e}")
 
@@ -1435,6 +1435,8 @@ class VehicleBluetooth(
             await self.connect_if_needed()
             assert self.client
             return await self.client.read_gatt_char(APPEARANCE_UUID)
+        except TeslaFleetError:
+            raise
         except Exception as e:
             LOGGER.error(f"Failed to read device appearance: {e}")
             return None
@@ -1449,6 +1451,8 @@ class VehicleBluetooth(
             # Convert the bytes to an integer
             if device_version and len(device_version) > 0:
                 return int.from_bytes(device_version, byteorder="big")
+        except TeslaFleetError:
+            raise
         except Exception as e:
             LOGGER.error(f"Failed to read device version: {e}")
         return None
@@ -1646,19 +1650,25 @@ class VehicleBluetooth(
             if result["response"]["result"] is False:
                 return result
         except (
-            Exception,
             BluetoothTimeout,
             SessionInfoAuthenticationFault,
             SignedCommandResponseReplayed,
             TeslaFleetMessageFaultResponseSizeExceedsMTU,
         ) as err:
-            # A malformed, unauthenticated or replayed reply says nothing about
-            # whether opening executed. Ordinary backend errors are likewise
-            # delivery-ambiguous. A response exceeding MTU may follow execution,
+            # An unauthenticated or replayed reply says nothing about whether
+            # opening executed. A response exceeding MTU may follow execution,
             # per Tesla SDK RoutableMessageError.MayHaveSucceeded.
-            # Proven pre-submission transport failures and
-            # explicit car-side protocol rejections retain their TeslaFleetError
-            # types and are not caught here.
+            cause = err
+        except TeslaFleetError:
+            # Proven pre-submission transport failures and explicit car-side
+            # protocol rejections keep their types, so a router can decide
+            # whether to fail over: it does for a never-sent command or a
+            # refused key, not for a busy vehicle. This must stay ahead of
+            # ``except Exception``, which would report them as unconfirmed.
+            raise
+        except Exception as err:
+            # A malformed reply or an ordinary backend error is
+            # delivery-ambiguous.
             cause = err
 
         # Keep the original goal if the cable changes during verification. In
@@ -1689,7 +1699,7 @@ class VehicleBluetooth(
                                 self._transport_name,
                             )
                             return {"response": {"result": True, "reason": ""}}
-                    except (Exception, TeslaFleetError) as err:
+                    except Exception as err:
                         # No read failure after submission may cause a replay.
                         cause = err
                     await asyncio.sleep(self._charge_port_verify_interval)

@@ -115,8 +115,7 @@ class VehicleRouterTests(IsolatedAsyncioTestCase):
         self.assertEqual(fallback.shared_calls, 1)
 
     async def test_primary_raises_tesla_fleet_error_falls_back(self):
-        # Tesla faults subclass BaseException (not Exception); failover must
-        # still catch them and route to the fallback.
+        # A library error, not only a builtin one, must route to the fallback.
         primary = _FakePrimary(exc=BluetoothTimeout())
         fallback = _FakeFallback()
         router = VehicleRouter(primary, fallback)

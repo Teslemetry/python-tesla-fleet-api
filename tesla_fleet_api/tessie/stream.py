@@ -30,7 +30,7 @@ def _dispatch(callback: Callable[..., None], *args: Any) -> None:
         callback(*args)
     except _FATAL_CALLBACK_ERRORS:
         raise
-    except (Exception, TeslaFleetError):  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         LOGGER.exception("Tessie stream listener callback failed")
 
 

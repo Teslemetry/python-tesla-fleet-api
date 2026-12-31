@@ -15,7 +15,6 @@ from tesla_fleet_api.exceptions import (
     LibraryError,
     MissingToken,
     ResponseError,
-    TeslaFleetError,
     raise_for_status,
 )
 from tesla_fleet_api.tesla.tesla import Tesla
@@ -216,7 +215,7 @@ class TeslaFleetApi(Tesla):
                 data = await resp.json()
                 if LOGGER.isEnabledFor(DEBUG):
                     LOGGER.debug("Response JSON: %s", redact(data))
-        except (Exception, TeslaFleetError) as e:
+        except Exception as e:
             LOGGER.debug(
                 "command=%s transport=%s result=error error=%s: %s",
                 command,

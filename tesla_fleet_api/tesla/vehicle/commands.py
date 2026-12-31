@@ -31,7 +31,6 @@ from tesla_fleet_api.exceptions import (
     SessionInfoAuthenticationFault,
     SignedCommandResponseReplayed,
     SigningDisabled,
-    TeslaFleetError,
     WhitelistOperationStatus,
     TeslaFleetMessageFaultInvalidSignature,
     TeslaFleetMessageFaultIncorrectEpoch,
@@ -1123,7 +1122,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
                 expects_data=False,
                 confirm_broadcast=confirm_broadcast,
             )
-        except (Exception, TeslaFleetError) as e:
+        except Exception as e:
             _log_command_error(name, self._transport_name, e)
             raise
         _log_command_result(name, self._transport_name, result)
@@ -1136,7 +1135,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             reply = await self._command(
                 Domain.DOMAIN_VEHICLE_SECURITY, command.SerializeToString()
             )
-        except (Exception, TeslaFleetError) as e:
+        except Exception as e:
             _log_command_error(name, self._transport_name, e)
             raise
         _log_command_result(name, self._transport_name, reply)
@@ -1151,7 +1150,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             result = await self._command(
                 Domain.DOMAIN_INFOTAINMENT, command.SerializeToString()
             )
-        except (Exception, TeslaFleetError) as e:
+        except Exception as e:
             _log_command_error(name, self._transport_name, e)
             raise
         _log_command_result(name, self._transport_name, result)
@@ -1164,7 +1163,7 @@ class Commands(ABC, Vehicle[CommandParentT], Generic[CommandParentT]):
             reply = await self._command(
                 Domain.DOMAIN_INFOTAINMENT, command.SerializeToString()
             )
-        except (Exception, TeslaFleetError) as e:
+        except Exception as e:
             _log_command_error(name, self._transport_name, e)
             raise
         _log_command_result(name, self._transport_name, reply)
