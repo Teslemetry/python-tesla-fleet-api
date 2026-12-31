@@ -63,9 +63,10 @@ PR is the publish approval, and nothing can hold the upload back after it.
   ```
   Both the wheel and the sdist must be there; if either is missing, bump to a new
   patch version instead. Then create the tag and the GitHub Release on the commit
-  that run used; this publishes nothing:
+  that run used, in the same shell as above or with the folder's path in place of
+  `$dir`; this publishes nothing:
   ```bash
-  gh release create vX.Y.Z "$dir"/* --target <commit> --generate-notes
+  gh release create vX.Y.Z "${dir:?}"/* --target <commit> --generate-notes
   ```
 
 ## Do not
