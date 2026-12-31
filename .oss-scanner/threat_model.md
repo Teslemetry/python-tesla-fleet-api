@@ -3,13 +3,14 @@
 ## What this project does
 
 `tesla_fleet_api` is an async Python client library. It talks to Tesla
-vehicles and energy sites through four transports:
+vehicles and energy sites through these transports:
 
 - the Tesla Fleet API over HTTPS (`tesla_fleet_api/tesla/`);
 - the Teslemetry and Tessie cloud APIs over HTTPS (`teslemetry/`, `tessie/`);
 - Tesla's signed vehicle-command protocol, sent through the Fleet API
   (`tesla/vehicle/signed.py`) or directly to the car over Bluetooth LE
-  (`tesla/vehicle/bluetooth.py`).
+  (`tesla/vehicle/bluetooth.py`);
+- a Powerwall gateway on the local network over HTTPS (`tesla/powerwall/`).
 
 Home Assistant's Tesla Fleet, Teslemetry and Tessie integrations use it. It
 runs inside the user's own process and stores nothing except key files the
@@ -28,9 +29,12 @@ caller asks it to create.
   base64 protobuf in the `signed_command` reply (`tesla/vehicle/signed.py`).
   Treat the body as untrusted where the library parses it; a malicious server
   itself is out of scope (see below).
+- **Powerwall gateway replies** (`tesla/powerwall/`): JSON and protobuf from a
+  device on the local network.
 - **Caller-supplied secrets**: the EC P-256 command key and RSA energy-gateway
-  key (PEM files loaded in `tesla/tesla.py`), OAuth access and refresh tokens
-  (`tesla/oauth.py`, `tesla/fleet.py`), and Teslemetry/Tessie API tokens.
+  key (PEM files loaded in `tesla/tesla.py`), the Powerwall gateway password,
+  OAuth access and refresh tokens (`tesla/oauth.py`, `tesla/fleet.py`), and
+  Teslemetry/Tessie API tokens.
 
 ## Components that matter most
 
@@ -50,6 +54,8 @@ caller asks it to create.
 - `tesla/tesla.py`: private key generation, loading and file permissions.
 - `tesla/vehicle/broadcast.py`: listeners for unsolicited VCSEC status
   broadcasts.
+- `tesla/powerwall/`: gateway login, signed local commands and `config.json`
+  writes.
 
 ## Out of scope
 
@@ -62,10 +68,13 @@ caller asks it to create.
   broadcast listener reports. This is a known protocol limit, not a library
   bug. A report is in scope only if a spoofed broadcast does more than that.
 - `keytool.py` at the repository root is a local developer script.
+- The gateway certificate check is off by default, so a machine on the local
+  network can pose as the gateway. This is a known limit, not a library bug.
+  A way past the check when it is on is in scope.
 
 ## How to exercise it
 
-`pytest` runs the full suite offline (about 900 tests). The BLE command tests
+`pytest` runs the full suite offline. The BLE command tests
 use `tests/ble_mocked_transport.py`, which drives `VehicleBluetooth` with no
 real Bluetooth adapter: feed crafted notification bytes through it to test
 the parser and session code. `tests/test_session_info_authentication.py`,

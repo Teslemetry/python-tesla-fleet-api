@@ -67,10 +67,10 @@ Keep `release.yml` a plain top-level workflow, never
   `tesla/powerwall/exceptions.py`, which keeps `Exception` (moved from aiopowerwall).
 - BLE transport catch sites must catch both `bleak.exc.BleakError` and builtin
   `TimeoutError` (bleak-esphome raises a bare `TimeoutError`).
-- Full proto coverage: `tests/test_proto_coverage_lock.py` fails on any
-  unwrapped `VehicleAction`/`GetVehicleData` field. On a `tesla-protocol` bump,
-  wrap each new field. Allowlist a field only with a written reason, in one of
-  the reasoned sets; never special-case it in the test logic.
+- Proto coverage: `tests/test_proto_coverage_lock.py` fails on any
+  `VehicleAction`/`GetVehicleData` field that is neither wrapped nor listed. On a
+  `tesla-protocol` bump, wrap the fields someone needs and list the rest with a
+  reason, in one of the reasoned sets. Never special-case one in the test logic.
 - REST coverage: `tests/test_rest_coverage_lock.py` fails on a Tesla command
   or energy name with no `VehicleFleet`/`EnergySite` method and no reason. The
   weekly `tesla-rest-names.yml` run reports changes to add to
@@ -98,9 +98,10 @@ Keep `release.yml` a plain top-level workflow, never
 - `TeslemetryEnergySite` without a signing key calls only dedicated Teslemetry api
   routes, never the generic command route. If a route is missing, add it to the
   api first; do not ship a fallback. With a key, it signs and uses `device_command`.
-- Never route `operation`, `backup` and `grid_import_export` for one site to
-  different backends. All three write the gateway `config.json`, so a split lets
-  one write overwrite the other.
+- Keep `operation`, `backup` and `grid_import_export` all implemented on the local
+  Powerwall backend. All three write the gateway `config.json`; when only the export
+  rule went through the cloud, it was accepted but never applied. `EnergySiteRouter`
+  picks a backend per call, so a lost connection can still split them.
 
 ## Cross-Transport Rules
 
