@@ -5,8 +5,14 @@ import aiohttp
 from tesla_fleet_api.const import LOGGER
 
 
-class TeslaFleetError(BaseException):
-    """Base class for all Tesla exceptions."""
+class TeslaFleetError(Exception):
+    """Base class for all Tesla exceptions.
+
+    ``except Exception`` catches these, including ``BluetoothUnconfirmedCommand``.
+    Code that catches ``Exception`` and resends a command another way must catch
+    ``BluetoothUnconfirmedCommand`` first and not resend: the vehicle may already
+    have executed the command.
+    """
 
     message: str = "An unknown error has occurred."
     status: int | None = None

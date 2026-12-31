@@ -277,10 +277,10 @@ shapes (list vs. dict envelope, `state` typing) into a typed
 `tesla_fleet_api.exceptions.InvalidResponse` on a null body or any other
 unrecognized response shape so that malformed data is distinguishable from
 a genuinely empty client list. Catch `InvalidResponse` (or
-`TeslaFleetError`) around this call and treat it as "no signal" - note that
-`TeslaFleetError` subclasses `BaseException`, so a bare `except Exception`
-will not catch it. Either way, a `null` response here tells you nothing
-about whether the key actually works.
+`TeslaFleetError`) around this call and treat it as "no signal".
+`TeslaFleetError` subclasses `Exception`, so `except Exception` catches it
+too, along with unrelated bugs. Either way, a `null` response here tells you
+nothing about whether the key actually works.
 
 Any 502 response, including one from a gateway-relay command endpoint, raises
 `tesla_fleet_api.exceptions.BadGateway` regardless of whether the response

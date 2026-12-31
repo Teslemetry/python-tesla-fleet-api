@@ -62,9 +62,10 @@ Keep `release.yml` a plain top-level workflow, never
 - Enums are the custom `StrEnum`/`IntEnum` in `const.py`, not stdlib. `Region`
   is a `Literal`. camelCase for attributes that mirror API structure
   (`energySites`, `createFleet`); snake_case for endpoint methods.
-- **All exceptions inherit `TeslaFleetError(BaseException)`, not `Exception`**,
-  on purpose. `except Exception` does not catch them. The exception is
-  `tesla/powerwall/exceptions.py`, which keeps `Exception` (moved from aiopowerwall).
+- All exceptions inherit `TeslaFleetError(Exception)`, except
+  `tesla/powerwall/exceptions.py`, which has its own base. `except Exception`
+  catches `TeslaFleetError`: where a handler would hide a refusal or a failed
+  connection, or repeat a command, put `except TeslaFleetError: raise` before it.
 - BLE transport catch sites must catch both `bleak.exc.BleakError` and builtin
   `TimeoutError` (bleak-esphome raises a bare `TimeoutError`).
 - Proto coverage: `tests/test_proto_coverage_lock.py` fails on any

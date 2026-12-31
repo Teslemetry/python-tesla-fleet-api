@@ -236,6 +236,23 @@ BLE-primary/cloud fallback router) on this exception alone - see "The
 confirmation ladder" below for how the library resolves this for you, and
 "Skipping the wait" for the constructor knobs that control how hard it tries.
 
+`BluetoothUnconfirmedCommand` is a `TeslaFleetError`, which subclasses
+`Exception`, so `except Exception` catches it. Code that catches `Exception`
+(or `TeslaFleetError`) and resends the command another way must catch
+`BluetoothUnconfirmedCommand` first and not resend, or the vehicle can execute
+the command twice:
+
+```python
+try:
+    await bluetooth_vehicle.charge_port_door_open()
+except BluetoothUnconfirmedCommand:
+    raise  # it may already have executed: read the state, do not resend
+except Exception:
+    await cloud_vehicle.charge_port_door_open()
+```
+
+`VehicleRouter` already does this.
+
 VCSEC actuations, such as RKE, closure, and wake requests, return as soon as
 their terminal acknowledgement arrives because no data frame follows it. If
 that acknowledgement is lost, they use a shorter response timeout than reads.

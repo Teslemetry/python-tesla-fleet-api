@@ -17,7 +17,12 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.exceptions import InvalidTag
 from google.protobuf.message import DecodeError
-from tesla_protocol.command.signatures_pb2 import SessionInfo, SignatureType, Tag
+from tesla_protocol.command.signatures_pb2 import (
+    Session_Info_Status,
+    SessionInfo,
+    SignatureType,
+    Tag,
+)
 from tesla_protocol.command.car_server_pb2 import Action
 from tesla_protocol.command.universal_message_pb2 import (
     Domain,
@@ -42,9 +47,11 @@ from tesla_fleet_api.exceptions import (
     BluetoothTimeout,
     BluetoothTransportError,
     BluetoothUnconfirmedCommand,
+    NotOnWhitelistFault,
     SessionInfoAuthenticationFault,
     SignedCommandResponseReplayed,
     SigningDisabled,
+    TeslaFleetMessageFaultBusy,
     TeslaFleetMessageFaultResponseSizeExceedsMTU,
 )
 from tesla_fleet_api.router import VehicleRouter
@@ -676,6 +683,49 @@ class ChargePortVerificationTests(MockedBleTransportTestCase):
         self.assertEqual(result["response"]["reason"], "cloud")
         self.assertNotIn("verify", car.events)
         cloud.charge_port_door_open.assert_awaited_once()
+
+    async def test_refused_key_falls_back_to_cloud(self):
+        """A vehicle refusing our key did not open the port, so the cloud may try.
+
+        Intent: a refused command keeps its cloud fallback now that library
+        errors are ordinary exceptions.
+        """
+        vehicle, car = self.setup_car(after=[charge()])
+        refusal = RoutableMessage(
+            session_info=SessionInfo(
+                status=Session_Info_Status.SESSION_INFO_STATUS_KEY_NOT_ON_WHITELIST
+            ).SerializeToString()
+        )
+        refusal.from_destination.domain = Domain.DOMAIN_VEHICLE_SECURITY
+        car.ack = lambda v, m: v.validate_msg(refusal, m.uuid)
+        cloud = Cloud(vehicle.vin)
+        with self.assertLogs("tesla_fleet_api", level="DEBUG") as logged:
+            await VehicleRouter(vehicle, cloud).charge_port_door_open()
+        self.assertTrue(
+            any(NotOnWhitelistFault.__name__ in line for line in logged.output)
+        )
+        self.assertEqual(len(car.open_requests), 1)
+        self.assertNotIn("verify", car.events)
+        cloud.charge_port_door_open.assert_awaited_once()
+
+    async def test_busy_vehicle_reports_busy_not_unconfirmed(self):
+        """A busy vehicle's own answer reaches the caller, with no cloud repeat.
+
+        Intent: a refusal keeps its type now that library errors are ordinary
+        exceptions. The router does not fail over a vehicle's own answer.
+        """
+        vehicle, car = self.setup_car(after=[charge()])
+        busy = RoutableMessage()
+        busy.signedMessageStatus.signed_message_fault = (
+            MessageFault_E.MESSAGEFAULT_ERROR_BUSY
+        )
+        car.ack = lambda v, m: v.validate_msg(busy, m.uuid)
+        cloud = Cloud(vehicle.vin)
+        with self.assertRaises(TeslaFleetMessageFaultBusy):
+            await VehicleRouter(vehicle, cloud).charge_port_door_open()
+        self.assertEqual(len(car.open_requests), 1)
+        self.assertNotIn("verify", car.events)
+        cloud.charge_port_door_open.assert_not_awaited()
 
     async def test_ambiguous_backend_write_failure_never_replays(self):
         """Treat timeout and Bleak write faults as delivery-unknown, blocking replay."""
