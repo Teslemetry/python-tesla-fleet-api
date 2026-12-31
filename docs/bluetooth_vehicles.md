@@ -244,6 +244,13 @@ the command twice. Resend other errors only when `is_failover_safe` accepts
 them: a reply that arrives after the write but cannot be trusted or read keeps
 its own error type, and says nothing about whether the command executed.
 
+Create the Bluetooth vehicle with `confirmation="verify"` when charge-port
+opening has such a fallback, with `VehicleRouter` too. `is_failover_safe`
+accepts `SessionInfoAuthenticationFault` and
+`TeslaFleetMessageFaultResponseSizeExceedsMTU`, which can also follow
+execution. Only `"verify"` checks the charge port after them and raises
+`BluetoothUnconfirmedCommand` when the opening is not confirmed.
+
 ```python
 from tesla_fleet_api.exceptions import BluetoothUnconfirmedCommand
 from tesla_fleet_api.router import is_failover_safe

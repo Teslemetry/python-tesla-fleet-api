@@ -64,8 +64,9 @@ Keep `release.yml` a plain top-level workflow, never
   (`energySites`, `createFleet`); snake_case for endpoint methods.
 - All exceptions inherit `TeslaFleetError(Exception)`, except
   `tesla/powerwall/exceptions.py`, which has its own base. `except Exception`
-  catches `TeslaFleetError`: where a handler would hide a refusal or a failed
-  connection, or repeat a command, put `except TeslaFleetError: raise` before it.
+  catches `TeslaFleetError`: put `except TeslaFleetError: raise` before a handler
+  that would wrongly relabel or swallow one, or repeat a command. A handler that
+  logs and re-raises, or tolerates every failure on purpose, needs none.
 - BLE transport catch sites must catch both `bleak.exc.BleakError` and builtin
   `TimeoutError` (bleak-esphome raises a bare `TimeoutError`).
 - Proto coverage: `tests/test_proto_coverage_lock.py` fails on any
