@@ -35,21 +35,22 @@ def on_pypi(name: str, version: str) -> bool:
         raise
 
 
-def should_release(name: str, version: str, ref_type: str, ref_name: str) -> bool:
+def should_release(
+    name: str, version: str, ref: str, commit: str, published_commit: str
+) -> bool:
+    # A hand run can be started from any branch or tag.
+    if ref != "refs/heads/main":
+        sys.exit(f"::error::Releases run only from main, not {ref}.")
     tag = f"v{version}"
-    if ref_type == "tag":
-        if ref_name != tag:
-            sys.exit(f"::error::Tag {ref_name} does not match version {version}.")
-        return True
     if tag_exists(tag):
         print(f"{tag} is already tagged: nothing to release.")
         return False
-    if on_pypi(name, version):
+    if on_pypi(name, version) and published_commit != commit:
         # This commit may be newer than the published one, so tagging it could
         # mislabel the release.
         sys.exit(
-            f"::error::{version} is on PyPI but {tag} does not exist. Push {tag} "
-            "on the commit that was published to finish the release."
+            f"::error::{version} is on PyPI but {tag} does not exist. Finish the "
+            "release by hand: see .claude/skills/release/SKILL.md."
         )
     print(f"{version} has no tag: releasing it.")
     return True
@@ -61,8 +62,10 @@ def main() -> None:
     release = should_release(
         project["name"],
         version,
-        os.environ["GITHUB_REF_TYPE"],
-        os.environ["GITHUB_REF_NAME"],
+        os.environ["GITHUB_REF"],
+        os.environ["GITHUB_SHA"],
+        # Empty on a push, which therefore never finishes a published version.
+        os.environ["PUBLISHED_COMMIT"],
     )
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         output.write(f"release={str(release).lower()}\ntag=v{version}\n")

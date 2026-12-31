@@ -41,14 +41,33 @@ PR is the publish approval, and nothing can hold the upload back after it.
 - For a passing fault, re-run the failed jobs.
 - If the gate failed on the code, fix it on `main`. The next push to `main`
   releases the version, because it still has no tag.
-- If PyPI refused the run, or the version is on PyPI with no tag, push the tag by
-  hand on the commit that run used:
+- If PyPI refused the run and re-running cannot work, fix the cause, then start a
+  run by hand from `main`:
   ```bash
-  git tag vX.Y.Z <commit>
-  git push origin vX.Y.Z
+  gh workflow run release.yml --ref main
   ```
-  The tag must match the version in `pyproject.toml` exactly. The run it starts
-  skips files PyPI already has and creates the GitHub Release if it is missing.
+- If the version is on PyPI with no tag, and `main` is still at the commit that
+  run used, name that commit in full:
+  ```bash
+  gh workflow run release.yml --ref main -f published_commit=<full sha>
+  ```
+  The run skips files PyPI already has, then creates the tag and the GitHub
+  Release.
+- If the version is on PyPI with no tag and `main` has moved on, do not start a
+  run. Download the files PyPI has:
+  ```bash
+  dir=$(mktemp -d)
+  curl -sSf https://pypi.org/pypi/tesla_fleet_api/X.Y.Z/json |
+    jq -r '.urls[].url' | (cd "$dir" && xargs -n1 curl -sSfO)
+  ls "$dir"
+  ```
+  Both the wheel and the sdist must be there; if either is missing, bump to a new
+  patch version instead. Then create the tag and the GitHub Release on the commit
+  that run used, in the same shell as above or with the folder's path in place of
+  `$dir`; this publishes nothing:
+  ```bash
+  gh release create vX.Y.Z "${dir:?}"/* --target <commit> --generate-notes
+  ```
 
 ## Do not
 
@@ -56,6 +75,6 @@ PR is the publish approval, and nothing can hold the upload back after it.
   it or the `pypi` environment. The PyPI trusted publisher is bound to workflow
   `release.yml` + environment `pypi`; a caller's signing identity would not
   match.
-- Do not re-push a moved tag for a version PyPI already has. The run
-  skips the files PyPI has, so the new commit is never published; bump to a new
-  patch version instead.
+- Do not name a commit in `published_commit` that PyPI's files were not built
+  from. The run skips the files PyPI has, so that commit would be tagged but
+  never published; bump to a new patch version instead.

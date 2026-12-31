@@ -4,11 +4,14 @@ on:
   push:
     branches:
       - main
-    # Fallback, for when the run from main could not publish or finish.
-    tags:
-      - "v*.*.*"
+  # Fallback, for when the run from a push could not publish or finish.
+  workflow_dispatch:
+    inputs:
+      published_commit:
+        description: Full SHA PyPI's files were built from, if PyPI has this version
+        type: string
 
-# One run at a time, so a tag pushed while main is publishing waits for it.
+# One run at a time, so a hand run waits for one that is publishing.
 # queue: max, because by default a newer waiting run cancels an older one.
 concurrency:
   group: release
@@ -33,6 +36,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Compare the version with tags and PyPI
         id: plan
+        env:
+          PUBLISHED_COMMIT: ${{ inputs.published_commit }}
         run: python3 .github/scripts/release_plan.py
 
   gate:
@@ -87,8 +92,9 @@ jobs:
       - name: Publish distribution to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          # The fallback tag finishes a run that stopped after uploading.
-          skip-existing: ${{ github.ref_type == 'tag' }}
+          # Only a hand run that names its own commit finishes a partial upload;
+          # any other fails here rather than tag files it did not publish.
+          skip-existing: ${{ inputs.published_commit == github.sha }}
 
   github-release:
     name: Upload distribution to GitHub Release
@@ -107,8 +113,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.plan.outputs.tag }}
-        # Creates the tag when the run came from main. A tag made with
-        # GITHUB_TOKEN starts no second run of this workflow.
+        # Also creates the tag.
         run: >-
           gh release view "$TAG" ||
           gh release create "$TAG" dist/*
