@@ -54,11 +54,18 @@ PR is the publish approval, and nothing can hold the upload back after it.
   The run skips files PyPI already has, then creates the tag and the GitHub
   Release.
 - If the version is on PyPI with no tag and `main` has moved on, do not start a
-  run. First check that PyPI has both the wheel and the sdist; if either is
-  missing, bump to a new patch version instead. If both are there, create the tag
-  and the GitHub Release on the commit that run used; this publishes nothing:
+  run. Download the files PyPI has:
   ```bash
-  gh release create vX.Y.Z --target <commit> --generate-notes
+  dir=$(mktemp -d)
+  curl -sSf https://pypi.org/pypi/tesla_fleet_api/X.Y.Z/json |
+    jq -r '.urls[].url' | (cd "$dir" && xargs -n1 curl -sSfO)
+  ls "$dir"
+  ```
+  Both the wheel and the sdist must be there; if either is missing, bump to a new
+  patch version instead. Then create the tag and the GitHub Release on the commit
+  that run used; this publishes nothing:
+  ```bash
+  gh release create vX.Y.Z "$dir"/* --target <commit> --generate-notes
   ```
 
 ## Do not
