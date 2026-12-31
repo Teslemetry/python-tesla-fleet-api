@@ -92,8 +92,9 @@ jobs:
       - name: Publish distribution to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          # A hand run finishes a run that stopped after uploading.
-          skip-existing: ${{ github.event_name == 'workflow_dispatch' }}
+          # Only a hand run that names its own commit finishes a partial upload;
+          # any other fails here rather than tag files it did not publish.
+          skip-existing: ${{ inputs.published_commit == github.sha }}
 
   github-release:
     name: Upload distribution to GitHub Release

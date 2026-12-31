@@ -54,8 +54,9 @@ PR is the publish approval, and nothing can hold the upload back after it.
   The run skips files PyPI already has, then creates the tag and the GitHub
   Release.
 - If the version is on PyPI with no tag and `main` has moved on, do not start a
-  run. Create the tag and the GitHub Release on the commit that run used; this
-  publishes nothing:
+  run. First check that PyPI has both the wheel and the sdist; if either is
+  missing, bump to a new patch version instead. If both are there, create the tag
+  and the GitHub Release on the commit that run used; this publishes nothing:
   ```bash
   gh release create vX.Y.Z --target <commit> --generate-notes
   ```

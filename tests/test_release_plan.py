@@ -1,5 +1,5 @@
 """Intent: merging a version-bump PR publishes it, no version publishes twice, and
-the library publishes only from main (SCR-1077, SM-1)."""
+the library publishes only from main."""
 
 import os
 import subprocess
