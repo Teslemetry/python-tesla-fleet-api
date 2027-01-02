@@ -31,6 +31,7 @@ from tesla_fleet_api.tesla.charging import (
 from tesla_fleet_api.tesla.fleet import TeslaFleetApi
 from tesla_fleet_api.tesla.oauth import TeslaFleetOAuth
 from tesla_fleet_api.tesla.vehicle.stream_glue import BleBroadcastStreamGlue, StreamSink
+from tesla_fleet_api.teslemetry.scopes import missing_scopes
 from tesla_fleet_api.teslemetry.teslemetry import (
     Teslemetry,
     TeslemetryClientRegistration,
@@ -67,6 +68,7 @@ __all__ = [
     "firmware_compare",
     "get_tariff_periods",
     "is_valid_region",
+    "missing_scopes",
     "parse_charging_history",
     "register_client",
     "unwrap_tariff_v2",

@@ -208,7 +208,7 @@ class DeviceType(StrEnum):
 
 
 class Scope(StrEnum):
-    """Fleet API Scope"""
+    """OAuth scopes: Tesla's own, then those only Teslemetry knows."""
 
     OPENID = "openid"
     EMAIL = "email"
@@ -222,6 +222,24 @@ class Scope(StrEnum):
     VEHICLE_CHARGING_CMDS = "vehicle_charging_cmds"
     ENERGY_DEVICE_DATA = "energy_device_data"
     ENERGY_CMDS = "energy_cmds"
+
+    # Teslemetry only: one family of the vehicle commands VEHICLE_CMDS covers.
+    VEHICLE_CMDS_NAVIGATION = "vehicle_cmds:navigation"
+    VEHICLE_CMDS_ALERTS = "vehicle_cmds:alerts"
+    VEHICLE_CMDS_CLIMATE = "vehicle_cmds:climate"
+    VEHICLE_CMDS_CHARGING = "vehicle_cmds:charging"
+    VEHICLE_CMDS_MEDIA = "vehicle_cmds:media"
+    VEHICLE_CMDS_LOCK = "vehicle_cmds:lock"
+    VEHICLE_CMDS_ACCESS = "vehicle_cmds:access"
+    VEHICLE_CMDS_SOFTWARE = "vehicle_cmds:software"
+    VEHICLE_CMDS_SETTINGS = "vehicle_cmds:settings"
+
+    # Teslemetry only: data and features Teslemetry keeps itself.
+    ACTIVITY_READ = "activity_read"
+    ACTIVITY_EDIT = "activity_edit"
+    RECORDING_READ = "recording_read"
+    AUTOMATION_READ = "automation_read"
+    AUTOMATION_WRITE = "automation_write"
 
 
 class EnergyOperationMode(StrEnum):
