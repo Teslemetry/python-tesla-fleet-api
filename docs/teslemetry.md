@@ -129,6 +129,40 @@ async def main():
 asyncio.run(main())
 ```
 
+## Find What a Connection May Not Do
+
+A person can limit what an app may do when they connect it to Teslemetry. A
+request outside those limits raises `InsufficientScope`, a kind of `Forbidden`.
+
+`missing_scopes` names what is off before you send anything. Give it:
+
+- the scopes your app asked for
+- the scopes from `teslemetry.scopes()`
+- `scope` from the OAuth token answer, or `None` if the answer had none
+
+```python
+from tesla_fleet_api.const import Scope
+from tesla_fleet_api.teslemetry import missing_scopes
+
+missing = missing_scopes(
+    [Scope.VEHICLE_DEVICE_DATA, Scope.VEHICLE_CMDS, Scope.ENERGY_CMDS],
+    await teslemetry.scopes(),
+    token.get("scope"),
+)
+if Scope.VEHICLE_CMDS in missing or Scope.VEHICLE_CMDS_CLIMATE in missing:
+    print("Climate commands are off for this connection")
+```
+
+Save `scope` with the token. An answer without `scope` means the connection has
+no limits.
+
+If your app asked for `vehicle_cmds` and only some kinds of command are off, each
+is named alone, such as `vehicle_cmds:climate`. `vehicle_cmds` itself is named
+only when every kind is off, so check for both.
+
+Vehicle commands are checked against the token's limits only: if `vehicle_cmds`
+was declined at Tesla, it is absent from `teslemetry.scopes()` but not named here.
+
 ## Server-Side Polling
 
 The `server_side_polling` method gets or sets the server-side polling mode for a vehicle.

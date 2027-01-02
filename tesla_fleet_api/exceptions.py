@@ -273,6 +273,17 @@ class Forbidden(TeslaFleetError):
     key = "Unauthorized missing scopes"
 
 
+class InsufficientScope(Forbidden):  # Teslemetry specific
+    """The access token is limited, and its scopes do not include this request.
+
+    ``tesla_fleet_api.teslemetry.missing_scopes`` names what a connection may
+    not do.
+    """
+
+    message = "This connection does not have permission to do this."
+    key = "insufficient_scope"
+
+
 class InvalidScope(TeslaFleetError):
     """The requested scopes are not granted."""
 
@@ -1415,7 +1426,7 @@ async def raise_for_status(resp: aiohttp.ClientResponse) -> None:
                 raise exception(data)
         raise PaymentRequired(data)
     elif resp.status == 403:
-        for exception in [InvalidScope, UnsupportedVehicle]:
+        for exception in [InsufficientScope, InvalidScope, UnsupportedVehicle]:
             if error == exception.key:
                 raise exception(data)
         raise Forbidden(data)

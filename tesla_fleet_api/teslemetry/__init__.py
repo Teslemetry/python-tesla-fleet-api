@@ -25,6 +25,7 @@ from tesla_fleet_api.teslemetry.energysite import (
     AuthorizedClients,
     parse_authorized_clients,
 )
+from tesla_fleet_api.teslemetry.scopes import missing_scopes
 from tesla_fleet_api.teslemetry.teslemetry import (
     Teslemetry,
     TeslemetryClientRegistration,
@@ -41,6 +42,7 @@ __all__ = [
     "BusinessProducts",
     "TeslemetryClientRegistration",
     "register_client",
+    "missing_scopes",
     "AuthorizationRole",
     "AuthorizedClient",
     "AuthorizedClientKeyType",
