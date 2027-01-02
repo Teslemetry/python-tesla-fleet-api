@@ -149,7 +149,7 @@ missing = missing_scopes(
     await teslemetry.scopes(),
     token.get("scope"),
 )
-if Scope.VEHICLE_CMDS_CLIMATE in missing:
+if Scope.VEHICLE_CMDS in missing or Scope.VEHICLE_CMDS_CLIMATE in missing:
     print("Climate commands are off for this connection")
 ```
 
@@ -158,9 +158,10 @@ no limits.
 
 If your app asked for `vehicle_cmds` and only some kinds of command are off, each
 is named alone, such as `vehicle_cmds:climate`. `vehicle_cmds` itself is named
-only when every kind is off. Vehicle commands are checked against the token's
-limits only: if `vehicle_cmds` was declined at Tesla, it is absent from
-`teslemetry.scopes()` but not named here.
+only when every kind is off, so check for both.
+
+Vehicle commands are checked against the token's limits only: if `vehicle_cmds`
+was declined at Tesla, it is absent from `teslemetry.scopes()` but not named here.
 
 ## Server-Side Polling
 
